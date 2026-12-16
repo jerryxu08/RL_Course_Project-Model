@@ -1,0 +1,6 @@
+# Minimal dependencies for the CPU/mock skeleton.
+# The smoke script and the two test files also run with the standard library
+# alone; PyYAML is only needed to read configs/protocol.yaml, and pytest is
+# only needed if you prefer `python -m pytest` over the built-in main().
+pyyaml>=6.0
+pytest>=8.0

@@ -1,0 +1,13 @@
+# Cloud GPU environment. For CPU/mock tests use requirements-mock.txt.
+# Python 3.10/3.11 is recommended for the CUDA/vLLM stack.
+# If vLLM's pins conflict with the cloud image, install torch/transformers
+# first and then install a vLLM build matching the CUDA version.
+torch>=2.1
+transformers>=4.40
+datasets>=2.18
+peft>=0.10
+accelerate>=0.30
+vllm>=0.6
+math-verify
+pyyaml>=6.0
+pytest>=8.0

@@ -1,0 +1,51 @@
+# Task Board
+
+**Board last updated:** 2026-12-16  
+**Week 1 primary:** P1  
+**WIP limit:** 1 Doing card per person.  
+**Done definition:** artifact exists + acceptance met + one-line result.  
+**Daily update:** `Done / Doing / Blocker` in the group chat.
+
+## Doing
+
+| ID | Card | Owner | Due | Acceptance | Note |
+|---|---|---|---|---|---|
+| T1 | Day 0 bootstrap: repo + board + TA message + protocol spec | P1 | 12/17 | repo, TA message sent, `docs/protocol.md` | Repo skeleton + protocol spec done; **TA message still pending** |
+| T2 | Cloud GPU account + download test | P2 | 12/18 | can log in, can download a small dataset, budget confirmed | waiting on provider/budget |
+
+## TODO
+
+| ID | Card | Owner | Due | Acceptance |
+|---|---|---|---|---|
+| T3 | Data prep/dedup (MATH-500, DeepScaleR subset) | P3 | 12/18 | JSONL readable; dedup stats |
+| T5 | Cloud smoke test (1.5B, 10 problems) | P2 | 12/18 | log; speed/VRAM recorded |
+| T6 | Pilot 50–100 problems (C2/C3/C4) | P1/P2 | 12/21 | parse rate ≥90% or fix plan |
+| T7 | Gate 1 review + freeze prompt v1 | all | 12/22 | decision recorded |
+| T8 | C2/C3/C4 three-way fork + validation | P1 | 12/23 | same-discussion-record test passes |
+| T9 | Main inference C1b/C2/C3/C4 | P2 | 12/28 | ≥200-problem main table |
+| T10 | 7B baseline | P2/P3 | 12/27 | 100–200 problems; token/time |
+| T11 | Heterogeneous ablation C6 | P3 | 12/27 | 100 problems; coverage/error correlation |
+| T12 | p/r/h decomposition + simulation | P3 | 12/28 | table + figure |
+| T13 | Gate 2 review + freeze main results | all | 12/29 | decision recorded |
+| T14 | SFT cold start | P2 | 12/31 | 100–200 demos; format eval |
+| T15 | RL rollout/reward/env + tests | P1/P2 | 01/02 | 2 problems run end to end |
+| T16 | GRPO stage 1 | P2 | 01/04 | training curves/checkpoint |
+| T17 | RL before/after eval + baseline RL (optional) | P2/P3 | 01/05 | 200-problem comparison |
+| T18 | Gate 3 review + freeze RL | all | 01/05 | decision recorded |
+| T19 | Case study / mechanism analysis | P3 | 01/06 | 20–30 trajectory excerpts |
+| T20 | Report | all | 01/08 | English report |
+| T21 | Slides + code + package | all | 01/09 | submission bundle v1 |
+| T22 | Final submission | P1 | 01/10 | submitted before 22:59 |
+
+## Done
+
+| ID | Card | Owner | Completed | Result |
+|---|---|---|---|---|
+| T4 | Protocol prompts + parser + MockPolicy + CPU tests | P1 | 12/16 | Skeleton created; `python tests/test_parser.py` and `python tests/test_environment.py` pass; `scripts/run_mock_episode.py` runs end to end. Real-model format validation is deferred to T5/T6. |
+
+## Rules
+
+- Move a card to **Doing** only when you start it; move to **Done** only when the acceptance is met.
+- If blocked >24h, say so in the group chat and tag the weekly primary.
+- If a card slips, update `DEVLOG.md` and adjust the next day's `Project_Plan.md` daily list.
+- The weekly primary rotates: Week 1 P1; Week 2 P2; Week 3 P3; Week 4 P3/P1.

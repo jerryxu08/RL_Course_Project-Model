@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Models / data / checkpoints (download them; never commit)
+models/
+data/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# Raw experiment logs (keep summary/figures)
+results/raw/*
+!results/raw/.gitkeep
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

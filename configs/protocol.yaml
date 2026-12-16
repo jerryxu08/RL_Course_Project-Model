@@ -1,0 +1,25 @@
+# Protocol configuration for the C4 skeleton.
+# Values are intentionally conservative and should be calibrated after the
+# 50-100 problem pilot.
+
+protocol:
+  roles: [A, B]
+  max_rounds: 2
+  max_tokens:
+    thinking: 200
+    message: 100
+    plan: 150
+    confirm: 30
+    execute: 300
+  # C_comm = generated tokens of messages + plans + confirmations.
+  # Re-reading counts toward total compute, not C_comm (documented choice).
+  communication_budget: 400
+  lambda_comm: 0.1
+  total_token_budget: 3000
+  parse_retries: 1
+  writer_rotation: "problem_round"
+
+decoding:
+  temperature: 0.7
+  top_p: 0.95
+  seed: 0

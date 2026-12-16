@@ -1,0 +1,104 @@
+"""CPU tests for the mock protocol runner."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.config import load_config  # noqa: E402
+from src.environment import ProtocolRunner  # noqa: E402
+from src.mock_policy import MockPolicy  # noqa: E402
+from src.reward import ExactMatchVerifier, compute_reward  # noqa: E402
+
+
+def _run(mock: MockPolicy, *, problem_index: int = 0, max_rounds: int | None = None):
+    cfg = load_config()
+    if max_rounds is not None:
+        cfg["protocol"]["max_rounds"] = max_rounds
+    runner = ProtocolRunner(mock, cfg=cfg)
+    return runner.run_episode("What is 6 * 7?", problem_index=problem_index)
+
+
+def test_mock_episode_consensus():
+    result = _run(MockPolicy(answer="42", accept_every_round=True))
+    assert result.parsed_ok
+    assert result.consensus is True
+    assert result.rounds == 1
+    assert result.writer_log == ["A"]
+    assert "Method:" in result.final_plan
+    assert "42" in result.answers["A"]
+    assert "42" in result.answers["B"]
+    assert result.usage.comm_tokens > 0
+    assert result.usage.total_tokens > 0
+
+
+def test_mock_episode_timeout():
+    result = _run(MockPolicy(answer="42", accept_every_round=False), max_rounds=2)
+    assert result.parsed_ok
+    assert result.consensus is False
+    assert result.rounds == 2
+    assert result.writer_log == ["A", "B"]
+    assert result.final_plan
+    assert len(result.plans) == 2
+    assert len(result.confirmations) == 2
+
+
+def test_writer_rotation_depends_on_problem_index():
+    result = _run(MockPolicy(), problem_index=1, max_rounds=1)
+    assert result.writer_log == ["B"]
+
+
+def test_reward_shape():
+    verifier = ExactMatchVerifier()
+    assert verifier("The answer is \\boxed{42}", "42")
+    assert not verifier("\\boxed{41}", "42")
+    reward = compute_reward(
+        correct_a=True,
+        correct_b=True,
+        comm_tokens=100,
+        comm_budget=400,
+        lam=0.1,
+        total_tokens=1000,
+        total_budget=3000,
+    )
+    assert reward.correctness == 1.0
+    assert abs(reward.cost_penalty - 0.025) < 1e-9
+    assert abs(reward.reward - 0.975) < 1e-9
+    assert reward.total_budget_ok is True
+
+
+def test_reward_partial_and_budget():
+    reward = compute_reward(
+        correct_a=True,
+        correct_b=False,
+        comm_tokens=800,
+        comm_budget=400,
+        lam=0.1,
+        total_tokens=4000,
+        total_budget=3000,
+    )
+    assert reward.correctness == 0.5
+    assert abs(reward.cost_penalty - 0.2) < 1e-9
+    assert reward.total_budget_ok is False
+
+
+TESTS = [
+    test_mock_episode_consensus,
+    test_mock_episode_timeout,
+    test_writer_rotation_depends_on_problem_index,
+    test_reward_shape,
+    test_reward_partial_and_budget,
+]
+
+
+def main() -> None:
+    for test in TESTS:
+        test()
+        print(f"ok  {test.__name__}")
+
+
+if __name__ == "__main__":
+    main()

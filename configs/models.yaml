@@ -1,0 +1,22 @@
+# Model placeholders. Edit after the TA answer and the cloud download test.
+
+main:
+  base_model: "Qwen/Qwen2.5-Math-1.5B-Instruct"
+  shared_lora: true
+
+hetero:
+  # Used only for the heterogeneous inference ablation unless the TA requires
+  # a heterogeneous main experiment.
+  model_a: "Qwen/Qwen2.5-Math-1.5B-Instruct"
+  model_b: ""  # e.g. "microsoft/Phi-3.5-mini-instruct"
+
+large_baseline:
+  model: "Qwen/Qwen2.5-Math-7B-Instruct"
+  quantization: "4bit"  # suggestion for a 24GB GPU
+
+teacher:
+  model: "Qwen/Qwen2.5-Math-7B-Instruct"
+
+executor:
+  mode: "frozen_sft"  # or "base_instruct"; freeze the same checkpoint across conditions
+  checkpoint: null
