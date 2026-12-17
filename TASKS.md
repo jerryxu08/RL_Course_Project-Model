@@ -1,8 +1,8 @@
 # Task Board
 
-**Board last updated:** 2026-12-17  
+**Board last updated:** 2026-12-18
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T2/T3 done; T5 next (not started); do not start RL.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked (parse 0/10); T6 waits; do not start RL.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -13,11 +13,16 @@
 |---|---|---|---|---|---|
 | — | — | — | — | — | — |
 
+## Blocked
+
+| ID | Card | Owner | Due | Blocker | Next step |
+|---|---|---|---|---|---|
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | parsed_ok 0/10; consensus 0/10; all required tags failed (message/plan never parsed); no crash/OOM | Fix output format (prompt/chat-template), rerun T5; T6 and RL wait |
+
 ## TODO
 
 | ID | Card | Owner | Due | Acceptance |
 |---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2 | 12/18 | log; speed/VRAM recorded |
 | T6 | Pilot 50–100 problems (C2/C3/C4) | P1/P2 | 12/21 | parse rate ≥90% or fix plan |
 | T7 | Gate 1 review + freeze prompt v1 | all | 12/22 | decision recorded |
 | T8 | C2/C3/C4 three-way fork + validation | P1 | 12/23 | same-discussion-record test passes |

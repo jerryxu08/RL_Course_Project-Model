@@ -1,5 +1,51 @@
 # DEVLOG
 
+## 2026-12-18 — T5 blocked: 10-problem smoke parse rate 0%
+
+**Run**
+- Commit: cdb7f8f (T5 runner and docs were uncommitted at run time; run used the working tree).
+- GPU: RTX 2080 Ti 11GB (`sist_gpu69`, 11264 MiB, driver 615.71.09); dtype: float16; model: Qwen/Qwen2.5-Math-1.5B-Instruct.
+- Command: Slurm job `1128116` (2026-12-17 21:53:55–22:30:24): `python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct --dtype float16 --num-problems 10 --max-level 2 --output results/raw/smoke_2026-12-17.json --summary results/summary/t5_smoke_2026-12-17.json`.
+- Config: configs/protocol.yaml (seed=0, max_rounds=2, parse_retries=1, temperature=0.7, top_p=0.95).
+- Problems: 10 from [data/processed/math500_test.jsonl](data/processed/math500_test.jsonl), first 10 level 1-2 rows sorted by id (all Algebra); selected IDs are in the raw JSON.
+- Summary: [results/summary/t5_smoke_2026-12-17.json](results/summary/t5_smoke_2026-12-17.json)
+- Raw: [results/raw/smoke_2026-12-17.json](results/raw/smoke_2026-12-17.json)
+
+**Result**
+- 10/10 attempted; no crash/OOM: yes. Slurm job completed with exit 0 on `sist_gpu69` (36:59 elapsed, 24.6 s model load).
+- parsed_ok: 0/10 (parse rate 0%)
+- consensus: 0/10; rounds: 2 for all 10
+- peak VRAM: nvidia-smi 7234 MiB (7.06 GiB); torch peak allocated 3.42 GiB, reserved 6.87 GiB.
+- wall time: 2164.1 s total episode time (mean 216.4 s/problem, range 193.9–230.8 s); tokens/s: 15.88 overall (15.90 mean per problem).
+- total tokens: 93,263 (input 58,888 + output 34,375); C_comm: 16,098.
+- failures: all 10 episodes failed at least one required tag. Failed attempts by tag: thinking 39, message 80, plan 40, confirm 72, answer 36 (attempt counts include the one parse retry); message and plan never parsed. Raw outputs are natural-language solutions/continuations, not the required tagged blocks. No exceptions or OOM.
+
+**Next**
+- T6 50–100 problem pilot (if parse ≥90%); otherwise fix: first investigate the prompt/chat-template mismatch and format compliance; no prompt, parser, or protocol changes were made in T5. Rerun T5 after a format fix; T6 and RL must wait. T5 is marked Blocked in TASKS.
+
+## 2026-12-17 — T5 started: 10-problem smoke runner
+
+**Reason**
+
+- T5 has no runnable smoke entry point: `scripts/run_smoke.py` does not exist. The HANDOFF snippet must be wrapped in a reproducible runner that records the required per-problem metrics and raw output.
+- No protocol, prompt, parser, reward, or experiment-design change. The runner calls the existing `HFCausalLMPolicy` and `ProtocolRunner` unchanged.
+
+**Preflight**
+
+- T2/T3 Done; `data/processed/math500_test.jsonl` has 500 rows (133 at levels 1-2); model and `si252` environment are present and importable.
+- GPU: only idle 2080 Ti is `sist_gpu60`, but PyTorch CUDA initialization fails there for both cu118 and cu121 and for GPU0/GPU1. Other 2080 Ti nodes are fully allocated. T5 will queue for a healthy 2080 Ti and exclude `sist_gpu60`.
+
+**Plan**
+
+- Add `scripts/run_smoke.py`: select the first 10 MATH-500 rows with `level <= 2` (sorted by id), run C4 with `dtype="float16"`, tokenizer-based counter, and log per-question wall time, input/output tokens, tokens/s, torch peak allocation, nvidia-smi sampled peak, parsed_ok / failed-stage attempts, consensus, rounds, answers and raw_log.
+- Write the raw JSON to `results/raw/smoke_2026-12-17.json` and the aggregate summary to `results/summary/t5_smoke_2026-12-17.json`.
+- Submit one Slurm job to one healthy 2080 Ti, excluding `sist_gpu60`; if no GPU is free the job remains pending. Do not start RL.
+
+**Runner / queue status**
+
+- Added `scripts/run_smoke.py`; `py_compile` and `--dry-run` passed. The selected 10 rows are those 10 level 1-2 entries sorted by id (currently all Algebra); a helper test for the summary/error path also passed.
+- Submitted job `1128116` at 21:52 to `CS172`: 1x 2080 Ti, 4 CPUs, 16GB, 1h, excluding `sist_gpu60`. It was pending initially, then ran on `sist_gpu69` from 21:53:55 to 22:30:24. Final outcome is recorded in the 2026-12-18 blocked entry above.
+
 ## 2026-12-17 — T3 closed: data prep and dedup
 
 **Result**
