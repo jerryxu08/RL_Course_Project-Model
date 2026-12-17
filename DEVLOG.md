@@ -1,5 +1,29 @@
 # DEVLOG
 
+## 2026-12-17 — Scope confirmed; T1 closed
+
+**Scope**
+
+- Project scope confirmed: proceed with the existing settings — main experiment uses two instances of the same base model (shared LoRA), heterogeneous models are an ablation, and the network is two-node. No change to the experiment matrix.
+
+**T1 closed**
+
+- Repository initialized; `d36026a feat: scaffold the confirmed shared-plan (C4) protocol` is committed and `origin/main` is present; working tree clean at the time of this entry.
+- Protocol spec v0 in `docs/protocol.md`; CPU/mock skeleton verified (T4 Done).
+- T1 moved to Done in `TASKS.md`.
+
+**Still open**
+
+- Cloud GPU budget cap and provider (T2, still Doing).
+- HF mirror/ModelScope download test (T2).
+- Data download/dedup for MATH-500 + DeepScaleR (T3, TODO).
+- Real-model format/parse rate; 7B quantization; heterogeneous model choice.
+
+**Next (12/17)**
+
+- Test HF mirror/ModelScope; download MATH-500 + DeepScaleR subset.
+- Decide cloud GPU provider and budget cap; prepare the 12/18 smoke test.
+
 ## 2026-12-16 — Repository skeleton created
 
 **Done**
@@ -36,7 +60,7 @@
 **Open questions**
 
 - Cloud GPU budget cap (assumed ¥300–600; minimum ¥150).
-- TA answer on homogeneous main + heterogeneous ablation and two-node scope.
+- ~~TA answer on homogeneous main + heterogeneous ablation and two-node scope.~~ **Resolved 2026-12-17: proceed with existing settings.**
 - Cloud provider; heterogeneous model choice.
 - Real-model format/parse rate on the first 50–100 problems.
 - 7B baseline quantization/vLLM setup on the chosen GPU.

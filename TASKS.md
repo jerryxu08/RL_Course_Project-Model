@@ -1,6 +1,6 @@
 # Task Board
 
-**Board last updated:** 2026-12-16  
+**Board last updated:** 2026-12-17  
 **Week 1 primary:** P1  
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
@@ -10,7 +10,6 @@
 
 | ID | Card | Owner | Due | Acceptance | Note |
 |---|---|---|---|---|---|
-| T1 | Day 0 bootstrap: repo + board + TA message + protocol spec | P1 | 12/17 | repo, TA message sent, `docs/protocol.md` | Repo skeleton + protocol spec done; **TA message still pending** |
 | T2 | Cloud GPU account + download test | P2 | 12/18 | can log in, can download a small dataset, budget confirmed | waiting on provider/budget |
 
 ## TODO
@@ -42,6 +41,7 @@
 | ID | Card | Owner | Completed | Result |
 |---|---|---|---|---|
 | T4 | Protocol prompts + parser + MockPolicy + CPU tests | P1 | 12/16 | Skeleton created; `python tests/test_parser.py` and `python tests/test_environment.py` pass; `scripts/run_mock_episode.py` runs end to end. Real-model format validation is deferred to T5/T6. |
+| T1 | Day 0 bootstrap: repo + board + TA message + protocol spec | P1 | 12/17 | Repo initialized; commit `d36026a`; protocol spec v0; scope confirmed (existing settings: homogeneous main + heterogeneous ablation; two nodes). |
 
 ## Rules
 
