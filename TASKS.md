@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-17  
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; first task **T5**.  
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T2/T3 done; T5 next (not started); do not start RL.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -11,14 +11,13 @@
 
 | ID | Card | Owner | Due | Acceptance | Note |
 |---|---|---|---|---|---|
-| T2 | Cloud GPU account + download test | P2 | 12/18 | can log in, can download a small dataset, budget confirmed | waiting on provider/budget |
+| — | — | — | — | — | — |
 
 ## TODO
 
 | ID | Card | Owner | Due | Acceptance |
 |---|---|---|---|---|
-| T3 | Data prep/dedup (MATH-500, DeepScaleR subset) | P3 | 12/18 | JSONL readable; dedup stats |
-| T5 | Cloud smoke test (1.5B, 10 problems) | P2 | 12/18 | log; speed/VRAM recorded |
+| T5 | Smoke test (1.5B, 10 problems) | P2 | 12/18 | log; speed/VRAM recorded |
 | T6 | Pilot 50–100 problems (C2/C3/C4) | P1/P2 | 12/21 | parse rate ≥90% or fix plan |
 | T7 | Gate 1 review + freeze prompt v1 | all | 12/22 | decision recorded |
 | T8 | C2/C3/C4 three-way fork + validation | P1 | 12/23 | same-discussion-record test passes |
@@ -41,6 +40,8 @@
 
 | ID | Card | Owner | Completed | Result |
 |---|---|---|---|---|
+| T3 | Data prep/dedup (MATH-500, DeepScaleR subset) | P3/agent | 12/17 | 500 MATH-500 test rows frozen; DeepScaleR 40,315 raw (40,309 valid, 6 missing answer); removed 3 exact + 5 near test matches, 1,237 exact internal; seed-0 5,000 candidate → 4,973 after 22 internal near duplicates. JSONL validated; stats in `results/summary/t3_data_stats.json`. |
+| T2 | School cluster GPU access + download test | P2 | 12/17 | Slurm login and one 2080 Ti CUDA check passed (`ai_gpu24`); `si252` env created beside `cs172`; Qwen2.5-Math-1.5B-Instruct rev `aafeb0f` (SHA verified) and MATH-500 `test.jsonl` (500 lines) downloaded. Budget rule: school cluster default; paid cloud only if GRPO/RL OOMs. `sist_gpu60` CUDA caveat recorded in DEVLOG. |
 | T4 | Protocol prompts + parser + MockPolicy + CPU tests | P1 | 12/16 | Skeleton created; `python tests/test_parser.py` and `python tests/test_environment.py` pass; `scripts/run_mock_episode.py` runs end to end. Real-model format validation is deferred to T5/T6. |
 | T1 | Day 0 bootstrap: repo + board + TA message + protocol spec | P1 | 12/17 | Repo initialized; commit `d36026a`; protocol spec v0; scope confirmed (existing settings: homogeneous main + heterogeneous ablation; two nodes). |
 

@@ -1,0 +1,126 @@
+{
+  "deepscaler": {
+    "candidate_sample_requested": 5000,
+    "candidate_sample_size": 5000,
+    "exact_dedup_survivors": 39069,
+    "exact_duplicates_of_math500": 3,
+    "final_train_pool": 4973,
+    "internal_exact_duplicates": 1237,
+    "internal_near_duplicates": 22,
+    "invalid_reasons": {
+      "missing_or_blank_answer": 6
+    },
+    "invalid_rows": 6,
+    "near_duplicates_of_math500": 5,
+    "rows_read": 40315,
+    "valid_rows": 40309
+  },
+  "generated_at": "2026-12-17T13:24:21.906570+00:00",
+  "math500": {
+    "duplicate_ids": 0,
+    "internal_exact_duplicate_hashes": 0,
+    "modified": false,
+    "rows_read": 500,
+    "rows_written": 500,
+    "unique_ids": 500
+  },
+  "near_duplicate": {
+    "metric": "character_ngram_jaccard",
+    "ngram": 5,
+    "scope": "candidate pool vs MATH-500, and internal to candidate pool",
+    "threshold_strictly_greater_than": 0.8
+  },
+  "near_duplicate_examples": {
+    "internal": [
+      {
+        "jaccard": 0.9375,
+        "kept_id": "deepscaler:001008",
+        "removed_id": "deepscaler:001507"
+      },
+      {
+        "jaccard": 0.87013,
+        "kept_id": "deepscaler:015151",
+        "removed_id": "deepscaler:015326"
+      },
+      {
+        "jaccard": 0.807087,
+        "kept_id": "deepscaler:006951",
+        "removed_id": "deepscaler:016774"
+      },
+      {
+        "jaccard": 0.854369,
+        "kept_id": "deepscaler:007843",
+        "removed_id": "deepscaler:019685"
+      },
+      {
+        "jaccard": 0.915094,
+        "kept_id": "deepscaler:010055",
+        "removed_id": "deepscaler:021097"
+      },
+      {
+        "jaccard": 0.825359,
+        "kept_id": "deepscaler:019715",
+        "removed_id": "deepscaler:021225"
+      },
+      {
+        "jaccard": 0.868687,
+        "kept_id": "deepscaler:021270",
+        "removed_id": "deepscaler:024555"
+      },
+      {
+        "jaccard": 0.835897,
+        "kept_id": "deepscaler:006856",
+        "removed_id": "deepscaler:025736"
+      },
+      {
+        "jaccard": 0.844203,
+        "kept_id": "deepscaler:008458",
+        "removed_id": "deepscaler:028345"
+      },
+      {
+        "jaccard": 0.824859,
+        "kept_id": "deepscaler:006618",
+        "removed_id": "deepscaler:028607"
+      }
+    ],
+    "vs_math500": [
+      {
+        "jaccard": 0.90099,
+        "test_id": "math500:test/counting_and_probability/71.json",
+        "train_id": "deepscaler:034860"
+      },
+      {
+        "jaccard": 0.802817,
+        "test_id": "math500:test/counting_and_probability/1060.json",
+        "train_id": "deepscaler:035463"
+      },
+      {
+        "jaccard": 0.802469,
+        "test_id": "math500:test/precalculus/452.json",
+        "train_id": "deepscaler:040040"
+      },
+      {
+        "jaccard": 0.888112,
+        "test_id": "math500:test/precalculus/807.json",
+        "train_id": "deepscaler:040113"
+      },
+      {
+        "jaccard": 0.899244,
+        "test_id": "math500:test/precalculus/1199.json",
+        "train_id": "deepscaler:040184"
+      }
+    ]
+  },
+  "not_done_in_t3": [
+    "final 10/100/300 evaluation subsets",
+    "model-based 20%-60% difficulty filtering",
+    "Math-Verify scoring",
+    "T5 smoke test"
+  ],
+  "outputs": {
+    "deepscaler_train_pool": "data/processed/deepscaler_train_pool.jsonl",
+    "manifest": "data/processed/data_manifest.json",
+    "math500_test": "data/processed/math500_test.jsonl"
+  },
+  "seed": 0
+}
