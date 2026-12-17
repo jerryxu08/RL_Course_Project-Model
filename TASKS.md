@@ -2,6 +2,7 @@
 
 **Board last updated:** 2026-12-17  
 **Week 1 primary:** P1  
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; first task **T5**.  
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.

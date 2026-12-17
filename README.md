@@ -9,6 +9,14 @@ protocol (independent thinking → exchange → plan → simultaneous confirmati
 execution) with a `MockPolicy`, so the protocol, parser, token accounting and
 reward can be tested on a CPU before a GPU is rented.
 
+## Remote agent handoff
+
+If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
+first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
+[`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. The current next task is
+**T5**: a 10-problem smoke test on a 2080 Ti 11GB with the 1.5B model in
+`float16`.
+
 ## Quick start (CPU, no model)
 
 From the repository root:

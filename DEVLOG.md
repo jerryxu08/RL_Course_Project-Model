@@ -11,6 +11,7 @@
 - Repository initialized; `d36026a feat: scaffold the confirmed shared-plan (C4) protocol` is committed and `origin/main` is present; working tree clean at the time of this entry.
 - Protocol spec v0 in `docs/protocol.md`; CPU/mock skeleton verified (T4 Done).
 - T1 moved to Done in `TASKS.md`.
+- Added `AGENTS.md`, `HANDOFF.md`, and `CLUSTER.md` for the remote cluster agent; README links them. First remote task: T5 (10-problem smoke on one 2080 Ti 11GB, FP16).
 
 **Still open**
 
