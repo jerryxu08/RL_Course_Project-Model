@@ -1,5 +1,26 @@
 # DEVLOG
 
+## 2026-12-18 — T5 diagnosis: chat template missing; fix applied
+
+**Finding**
+
+- T5 job `1128116` (`sist_gpu69`, 2080 Ti 11GB, FP16): 10/10 ran without OOM; `parsed_ok 0/10`; consensus 0/10; 2 rounds each; message/plan never parsed. Raw outputs begin with `[PROBLEM]` and are full natural-language solutions, not tagged blocks.
+- Root cause: `HFCausalLMPolicy.generate()` fed the raw protocol prompt to the tokenizer / `model.generate` without `tokenizer.apply_chat_template`. Qwen2.5-Math-1.5B-Instruct is an instruction/chat model; raw continuation mode does not follow the tag format. Not a parser/protocol bug.
+
+**Fix (awaiting push + remote rerun)**
+
+- `src/hf_policy.py`: default `use_chat_template=True`; system+user messages rendered with `tokenizer.apply_chat_template(..., add_generation_prompt=True)`; `DEFAULT_SYSTEM_PROMPT`; optional `prefix=` appended to the assistant turn; record exact `last_input_tokens` / `last_output_tokens`.
+- `src/environment.py`: `ProtocolRunner` passes the expected opening-tag prefix (e.g. `<thinking>`) to the policy; `Usage` uses policy-reported token counts when available. New `protocol.force_tag_prefix: true` in `configs/protocol.yaml` / `src/config.py`.
+- `src/prompts.py`: clearer `format_reminder`.
+- `scripts/run_smoke.py`: `--no-chat-template` / `--no-tag-prefix` diagnostic switches; meta records `chat_template`, `system_prompt`, `force_tag_prefix`, `policy_class`.
+- Tests: `tests/test_hf_policy_format.py` added; parser 11/11, environment 5/5, format/prefix 5/5; mock episode still works.
+- No protocol, reward, or experiment-design change.
+
+**Next**
+
+- Commit/push; remote agent pulls and reruns T5 with `smoke_2026-12-18` labels (command in `HANDOFF.md` §0). T6/RL wait for parse ≥90%.
+- If parse is still <90% after chat template + prefix: add exact few-shot format examples / simplify prompts or raise per-stage token cap / SFT cold start.
+
 ## 2026-12-18 — T5 blocked: 10-problem smoke parse rate 0%
 
 **Run**

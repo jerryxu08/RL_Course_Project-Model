@@ -564,7 +564,7 @@ R=\frac{\mathbf 1[y_A=y^\star]+\mathbf 1[y_B=y^\star]}{2}
 | ID | 卡片 | Owner | 截止 | 验收 |
 |---|---|---|---|---|
 | T4 | 协议 prompt + parser + MockPolicy + CPU 单测 | P1 | 12/19 | 测试通过；20 题能解析 |
-| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/18 | 日志；速度/显存记录 |
+| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/18 | 10 题 C4 跑通；标签解析率 ≥90%（或明确失败）；记录 tokens/s、峰值 VRAM、耗时、命令、错误；结果文件 + DEVLOG + TASKS |
 | T6 | Pilot 50–100 题（C2/C3/C4） | P1/P2 | 12/21 | 解析率 ≥90% 或修复计划 |
 | T7 | Gate 1 复盘 + 冻结 prompt v1 | 全体 | 12/22 | 决议记录 |
 | T8 | 三路分叉 + 验证 | P1 | 12/23 | 同一讨论记录测试通过 |

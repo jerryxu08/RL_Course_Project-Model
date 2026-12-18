@@ -30,6 +30,7 @@ class MockPolicy:
         prompt: str,
         max_tokens: int | None = None,
         seed: int | None = None,
+        prefix: str | None = None,
     ) -> str:
         markers = self._markers(prompt)
         stage = markers.get("STAGE", "").upper()

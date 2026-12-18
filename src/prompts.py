@@ -191,6 +191,8 @@ Return ONLY:
 
 def format_reminder(expected_tag: str) -> str:
     return (
-        "FORMAT REMINDER: your previous response did not contain a valid "
-        f"<{expected_tag}>...</{expected_tag}> block. Return ONLY that block."
+        "FORMAT REMINDER: your previous response did not contain a complete "
+        f"<{expected_tag}>...</{expected_tag}> block. Reply with ONLY one complete "
+        f"block that starts with <{expected_tag}> and ends with </{expected_tag}>. "
+        "Do not repeat the problem or write a solution outside the block."
     )

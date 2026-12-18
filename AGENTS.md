@@ -50,8 +50,10 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 - Report blockers early. If an OOM or parse failure occurs, record the exact
   command, GPU, config, and error text.
 
-## First remote task
+## Current remote task
 
-**T5:** 10-problem smoke test on one 2080 Ti 11GB with
-`Qwen/Qwen2.5-Math-1.5B-Instruct` in `float16`. Details and a code snippet are in
-`HANDOFF.md`. After T5 passes, the next card is T6 (50–100 problem pilot).
+**T5 rerun:** pull the 2026-12-18 chat-template fix, then rerun the 10-problem
+smoke test on one 2080 Ti 11GB with `Qwen/Qwen2.5-Math-1.5B-Instruct` in
+`float16`. T5 was blocked at parse 0/10 (raw prompts bypassed the chat
+template). See `HANDOFF.md` §0 for the status and rerun command. After T5
+passes (parse ≥90%), the next card is T6 (50–100 problem pilot).

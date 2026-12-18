@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-17 17:12 (Asia/Shanghai)  
+**As of:** 2026-12-18 15:30 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,10 +8,44 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** run **T5 — a 10-problem smoke test with
-> `Qwen/Qwen2.5-Math-1.5B-Instruct` in `float16` on one 2080 Ti 11GB**, save the
-> results, and report parse rate, wall time, tokens/s, and VRAM. Update
-> `DEVLOG.md` and `TASKS.md`. Do not start RL.
+> **If you read only one thing:** T5 is **blocked on output format** (parse 0/10).
+> Pull the 2026-12-18 fix and **rerun T5** (10 problems,
+> `Qwen/Qwen2.5-Math-1.5B-Instruct`, `float16`, one 2080 Ti 11GB). Report parse
+> rate, wall time, tokens/s, VRAM. Do not start T6 or RL until parse ≥90%.
+
+## 0. 2026-12-18 update — T5 blocked; chat-template fix applied
+
+- T5 (job `1128116`, 2080 Ti 11GB, FP16) ran 10/10 without crash/OOM, but
+  `parsed_ok 0/10`, `consensus 0/10`, 2 rounds for all; message/plan never
+  parsed. Raw outputs were complete natural-language solutions starting with
+  `[PROBLEM]`, not tagged blocks.
+- Root cause: `HFCausalLMPolicy` had fed the raw protocol prompt directly to
+  `tokenizer` / `model.generate`, without `tokenizer.apply_chat_template`.
+  Qwen2.5-Math-1.5B-Instruct is a chat/instruct model; raw prompt continuation
+  does not follow the tag format.
+- Fix in this commit: chat template (system+user messages) in
+  `src/hf_policy.py`; the expected opening-tag prefix (e.g. `<thinking>`)
+  is passed by `ProtocolRunner`; `configs/protocol.yaml` has
+  `force_tag_prefix: true`; `run_smoke.py` records `chat_template`,
+  `system_prompt`, `force_tag_prefix`, `policy_class` in meta; tests added.
+- **Your next task: `git pull`, then rerun T5** on a healthy 2080 Ti with new
+  labels (keep the blocked 2026-12-17 results):
+
+  ```bash
+  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
+    --dtype float16 --num-problems 10 --max-level 2 \
+    --output results/raw/smoke_2026-12-18.json \
+    --summary results/summary/t5_smoke_2026-12-18.json \
+    --run-label smoke_2026-12-18
+  ```
+
+  (use the same Slurm command/partition as the earlier T5 job; do not run on
+  the login node). After the run: fill `results/summary/t5_smoke_2026-12-18.md`
+  from `results/summary/T5_smoke_TEMPLATE.md`, add a `DEVLOG.md` entry, and
+  update `TASKS.md` (T5 → Done only if parse ≥90%; else Blocked with details).
+- If parse is still <90%: next options are exact few-shot format examples,
+  simpler prompts / higher per-stage token cap, or SFT cold start. Do not
+  start T6/RL.
 
 ## 1. Project in one paragraph
 
@@ -29,9 +63,9 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 |---|---|
 | T1 (repo + scope + protocol spec) | **Done** (2026-12-17) |
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
-| T2 (cluster/cloud setup + download test) | In progress; cluster account now available |
-| T3 (data prep/dedup) | TODO |
-| **T5 (10-problem smoke on 2080 Ti)** | **Next; your first task** |
+| T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
+| T3 (data prep/dedup) | **Done** (2026-12-17) |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: parse 0/10; chat-template fix applied; rerun pending** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -53,12 +87,17 @@ Blackwell node is currently down.
   consensus.
 - Commit `d36026a` is the initial skeleton. Later local changes (scope
   confirmation + these handoff docs) are committed by the team.
-- **Not yet verified:** real model loading, real tag parse rate, real token
-  counts, data dedup, C2/C3 fork, Math-Verify evaluation, 7B baseline, SFT/RL.
-- `src/hf_policy.py` (`HFCausalLMPolicy`) is a wrapper; it has not been tested
-  on a GPU yet.
+- T2/T3 are Done (cluster access, model/download, data dedup; see `DEVLOG.md`).
+- T5 real-model run exists: `results/summary/t5_smoke_2026-12-17.json`
+  (blocked, parse 0/10); raw logs are in `results/raw/` on the cluster.
+- **Not yet verified:** parse after the chat-template fix, exact token counts
+  after chat template, C2/C3 fork, Math-Verify evaluation, 7B baseline, SFT/RL.
+- `src/hf_policy.py` (`HFCausalLMPolicy`) is now patched to use the chat
+  template; it still needs the GPU rerun (the first run used the old raw-prompt
+  path).
 - The default `WhitespaceTokenCounter` is a mock placeholder. For T5, use a
-  tokenizer-based counter (snippet below).
+  tokenizer-based counter (snippet below); after 2026-12-18 the policy also
+  reports exact input/output token counts to `Usage`.
 
 ## 4. Your first task: T5 — 10-problem smoke test
 
@@ -114,7 +153,10 @@ Titan V 12GB is a backup. Do not use M40 or TITAN Xp.
    - `parsed_ok` and which tag failed (raw output in `raw_log`);
    - consensus rounds and answers;
    - any OOM or parsing error (exact command + error text).
-7. Save results as `results/raw/smoke_<date>.json` and add a `DEVLOG.md`
+7. Save the full JSON as `results/raw/smoke_<date>.json` (git-ignored) and a
+   **committed** summary in `results/summary/t5_smoke_<date>.md` (template:
+   `results/summary/T5_smoke_TEMPLATE.md`). The small 10-problem JSON may also
+   be copied to `results/summary/` so that it is tracked. Add a `DEVLOG.md`
    entry. Update `TASKS.md`: T5 → Done (or Blocked with a note).
 
 **Acceptance for T5**

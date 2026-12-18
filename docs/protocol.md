@@ -115,7 +115,15 @@ a CPU. `accept_every_round=False` exercises the timeout branch.
 ## 8. Real policy / next steps
 
 - `src/hf_policy.py` is an optional Hugging Face wrapper (not imported by the
-  CPU tests). Test it on the cloud GPU before a large run.
+  CPU tests). It applies the tokenizer's chat template by default and accepts
+  an expected-tag `prefix` from `ProtocolRunner` (e.g. `<thinking>`).
+- **Important (2026-12-18):** the first T5 run (0/10 parse) fed the raw protocol
+  prompt directly to the tokenizer without the chat template, so
+  Qwen2.5-Math-1.5B-Instruct continued the text with full solutions. Use
+  `use_chat_template=True` (default); `configs/protocol.yaml` has
+  `force_tag_prefix: true`. `run_smoke.py --no-chat-template/--no-tag-prefix`
+  are diagnostic-only switches.
+- Test it on the cloud GPU before a large run.
 - Download via `scripts/download_models.sh` / `scripts/download_data.sh`
   (HF mirror or ModelScope).
 - 7B baseline / 4-bit quantization and vLLM rollout are separate next steps;

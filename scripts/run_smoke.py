@@ -120,6 +120,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="validate selection and print the selected ids without loading a model",
     )
+    parser.add_argument(
+        "--no-chat-template",
+        action="store_true",
+        help="Diagnostic only: feed the raw prompt without the tokenizer chat template.",
+    )
+    parser.add_argument(
+        "--no-tag-prefix",
+        action="store_true",
+        help="Diagnostic only: disable the forced expected-tag prefix.",
+    )
     return parser.parse_args(argv)
 
 
@@ -315,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     config = load_config(args.config)
+    if args.no_tag_prefix:
+        config["protocol"]["force_tag_prefix"] = False
     if args.dtype not in {"float16", "bfloat16"}:
         raise ValueError("--dtype must be float16 or bfloat16")
 
@@ -391,7 +403,12 @@ def main(argv: list[str] | None = None) -> int:
         policy = HFCausalLMPolicy(
             str(args.model_path),
             dtype=args.dtype,
+            use_chat_template=not args.no_chat_template,
         )
+        meta["chat_template"] = bool(policy.use_chat_template)
+        meta["system_prompt"] = policy.system_prompt
+        meta["force_tag_prefix"] = bool(config["protocol"].get("force_tag_prefix", True))
+        meta["policy_class"] = type(policy).__name__
         meta["load_time_s"] = round(time.perf_counter() - load_started, 3)
         counter = HFTokenCounter(policy.tokenizer)
         runner = ProtocolRunner(

@@ -63,9 +63,11 @@ class Usage:
         counter: TokenCounter,
         *,
         is_comm: bool = False,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
     ) -> None:
-        inp = counter.count(prompt)
-        out = counter.count(response)
+        inp = int(input_tokens) if input_tokens is not None else counter.count(prompt)
+        out = int(output_tokens) if output_tokens is not None else counter.count(response)
         self.input_tokens += inp
         self.output_tokens += out
         self.by_stage[stage] = self.by_stage.get(stage, 0) + inp + out
@@ -135,6 +137,7 @@ class ProtocolRunner:
         self.max_tokens = self.protocol["max_tokens"]
         self.max_rounds = int(self.protocol["max_rounds"])
         self.parse_retries = int(self.protocol.get("parse_retries", 1))
+        self.force_tag_prefix = bool(self.protocol.get("force_tag_prefix", True))
         self.base_seed = int(self.cfg.get("decoding", {}).get("seed", 0))
 
         self.usage = Usage()
@@ -159,13 +162,21 @@ class ProtocolRunner:
             attempt_prompt = prompt if attempt == 0 else prompt + "\n\n" + format_reminder(expected_tag)
             seed_value = self.base_seed + self._call_index
             self._call_index += 1
-            text = policy.generate(attempt_prompt, max_tokens=max_tokens, seed=seed_value)
+            prefix = f"<{expected_tag}>" if self.force_tag_prefix else None
+            text = policy.generate(
+                attempt_prompt,
+                max_tokens=max_tokens,
+                seed=seed_value,
+                prefix=prefix,
+            )
             self.usage.add(
                 stage,
                 attempt_prompt,
                 text,
                 self.counter,
                 is_comm=stage in {STAGE_MESSAGE, STAGE_PLAN, STAGE_CONFIRM},
+                input_tokens=getattr(policy, "last_input_tokens", None),
+                output_tokens=getattr(policy, "last_output_tokens", None),
             )
             parsed = parse_stage(text, expected_tag)
             self.raw_log.append(

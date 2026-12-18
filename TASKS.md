@@ -17,7 +17,9 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | parsed_ok 0/10; consensus 0/10; all required tags failed (message/plan never parsed); no crash/OOM | Fix output format (prompt/chat-template), rerun T5; T6 and RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | parsed_ok 0/10; consensus 0/10; all required tags failed (message/plan never parsed); no crash/OOM | Chat-template fix applied in code (`src/hf_policy.py` + `force_tag_prefix`); rerun T5 with new labels (`smoke_2026-12-18`), see `HANDOFF.md` §0; T6 and RL wait |
+
+**T5 rerun acceptance:** 10 problems; C4 end-to-end; tag parse rate ≥90% (or clear failure report); record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
 ## TODO
 

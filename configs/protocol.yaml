@@ -17,6 +17,9 @@ protocol:
   lambda_comm: 0.1
   total_token_budget: 3000
   parse_retries: 1
+  # Prepend the expected opening tag (e.g. "<thinking>") to the chat prompt's
+  # assistant turn. This makes the model continue from the right tag.
+  force_tag_prefix: true
   writer_rotation: "problem_round"
 
 decoding:

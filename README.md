@@ -2,7 +2,7 @@
 
 **Course:** SI252 Reinforcement Learning: Networked Model Collaboration  
 **Project:** Learning to Agree on a Plan for Collaborative Reasoning with Small Language Models  
-**Status:** 2026-12-16 — skeleton; the CPU/mock protocol works. Real model, data, cloud GPU, C2/C3 fork and RL are next.
+**Status:** 2026-12-18 — T2/T3 done; T5 smoke blocked on output format (`parsed_ok 0/10`); chat-template fix applied, rerun pending. C2/C3 fork and RL not started.
 
 This is the starting point for the course project. It implements the **C4**
 protocol (independent thinking → exchange → plan → simultaneous confirmation →
@@ -14,8 +14,8 @@ reward can be tested on a CPU before a GPU is rented.
 If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
 first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
 [`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. The current next task is
-**T5**: a 10-problem smoke test on a 2080 Ti 11GB with the 1.5B model in
-`float16`.
+**the T5 rerun** after the 2026-12-18 chat-template fix: a 10-problem smoke test
+on a 2080 Ti 11GB with the 1.5B model in `float16`. See `HANDOFF.md` §0.
 
 ## Quick start (CPU, no model)
 
@@ -46,17 +46,18 @@ tokenizer.
 - `src/mock_policy.py` — deterministic mock for CPU tests.
 - `src/environment.py` — C4 runner: max two rounds, simultaneous confirmation, timeout, writer rotation, token accounting, raw logs.
 - `src/reward.py` — proposal reward and an exact-match placeholder verifier.
-- `src/hf_policy.py` — optional Hugging Face wrapper (not imported by CPU tests; test it on the cloud GPU).
+- `src/hf_policy.py` — Hugging Face wrapper; uses the tokenizer chat template, accepts a forced expected-tag prefix, and reports exact input/output token counts.
 - `configs/protocol.yaml`, `configs/models.yaml` — editable defaults and model placeholders.
-- `tests/` — parser and mock-runner tests.
+- `tests/` — parser, mock-runner, and chat-template/prefix tests.
+- `scripts/run_smoke.py` — T5 smoke runner (Slurm-side; requires a GPU).
+- `scripts/prepare_data.py` — T3 data prep/dedup pipeline.
 - `scripts/download_models.sh`, `scripts/download_data.sh` — HF mirror/ModelScope download helpers.
 - `docs/protocol.md` — protocol specification.
 
 ## Not implemented yet
 
+- T5 rerun after the 2026-12-18 chat-template fix (parse was 0/10 before the fix).
 - C2/C3 three-way fork (T8).
-- Real HF policy wiring / cloud smoke test (T5).
-- Data prep and deduplication (T3).
 - Math-Verify evaluation.
 - 7B baseline with 4-bit/vLLM.
 - SFT, GRPO, baseline RL.
