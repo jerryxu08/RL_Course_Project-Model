@@ -1,5 +1,20 @@
 # DEVLOG
 
+## 2026-12-18 — T5 rerun blocked: chat template + tag prefix still parse 0/10
+
+- Slurm job `1130234` (`sist_gpu53`, 2080 Ti 11GB, FP16, commit `1b0a083`) completed 2026-12-18 15:57:50 with exit 0, 12:48 elapsed, no crash/OOM; model load 19.9s.
+- `chat_template=true` and `force_tag_prefix=true` were active. 10/10 attempted; `parsed_ok 0/10`; consensus 0/10; all 10 ran 2 rounds.
+- Peak VRAM: nvidia-smi 6742 MiB (6.58 GiB); torch allocated 3.55 GiB, reserved 6.39 GiB. Wall time 720.8s; tokens/s 28.79; total tokens 100,485 (input 79,729 + output 20,756); C_comm 9,828.
+- Failure: the model now starts the requested opening tag, but writes a full solution and does not close `<thinking>` within the 200-token stage cap. `thinking` parsed 0/10 (0/40 attempts); message failed 58/74 attempts, plan 26/37, confirm 65/74, answer 15/30. Missing-tag per episode is in `results/summary/t5_smoke_2026-12-18.md`. No exceptions/OOM.
+- Artifacts: `results/raw/smoke_2026-12-18.json`, `results/summary/t5_smoke_2026-12-18.json`, `results/summary/smoke_2026-12-18.json`, `results/summary/t5_smoke_2026-12-18.md`.
+- T5 remains Blocked. T6 and RL wait. Next fix options: exact few-shot format examples, simpler prompts / higher per-stage token caps, or SFT cold start; rerun T5 after the fix.
+
+## 2026-12-18 — T5 rerun queued; 2080 Ti probe
+
+- Rerun job `1130234` (CS172, 1x 2080 Ti, 4 CPUs / 16GB / 1h, excluding `sist_gpu60`, chat-template fix `1b0a083`) is submitted and `PENDING`. Outputs are labeled `smoke_2026-12-18` / `t5_smoke_2026-12-18`.
+- Probe job `1130245` (same partition, 1x 2080 Ti, **no** exclusion) was scheduled immediately on `sist_gpu60` at 15:31:25 and completed in 3s. It reported `cuda_available False` with `CUDA initialization: CUDA unknown error`; logs are `results/raw/t5_gpu_probe_1130245.log` and `.err`.
+- Diagnosis: the scheduler is not stuck; a 2080 Ti was available, but it was the unusable `sist_gpu60`. All healthy 2080 Ti nodes have all GPUs allocated, so T5 has no eligible node and waits. T5's exclusion of `sist_gpu60` is correct. T6 and RL still wait.
+
 ## 2026-12-18 — T5 diagnosis: chat template missing; fix applied
 
 **Finding**

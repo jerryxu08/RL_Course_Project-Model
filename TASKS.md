@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-18
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked (parse 0/10); T6 waits; do not start RL.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked after rerun (parse 0/10 with chat template + prefix); T6 waits; do not start RL.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | parsed_ok 0/10; consensus 0/10; all required tags failed (message/plan never parsed); no crash/OOM | Chat-template fix applied in code (`src/hf_policy.py` + `force_tag_prefix`); rerun T5 with new labels (`smoke_2026-12-18`), see `HANDOFF.md` §0; T6 and RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Rerun `1130234` with chat template + forced prefix still `parsed_ok 0/10`; thinking 0/10, no closing tags; no crash/OOM | Try exact few-shot format examples, simpler prompts / higher per-stage caps, or SFT; rerun T5; T6 and RL wait |
 
 **T5 rerun acceptance:** 10 problems; C4 end-to-end; tag parse rate ≥90% (or clear failure report); record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
