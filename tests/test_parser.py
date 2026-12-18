@@ -14,6 +14,7 @@ from src.parser import (  # noqa: E402
     extract_tag,
     normalize_answer,
     parse_confirmation,
+    parse_plain_stage,
     parse_response,
     parse_stage,
 )
@@ -88,6 +89,31 @@ def test_normalize_answer():
     assert normalize_answer(" $42$ ") == "42"
 
 
+def test_parse_plain_stage_thinking():
+    parsed = parse_plain_stage("I will count the categories and subtract the overlap.", "thinking")
+    assert parsed.ok
+    assert parsed.thinking == "I will count the categories and subtract the overlap."
+
+
+def test_parse_plain_stage_confirm():
+    assert parse_plain_stage("ACCEPT", "confirm").ok
+    assert parse_plain_stage("OBJECTION: missing condition", "confirm").ok
+    assert not parse_plain_stage("I am not sure", "confirm").ok
+
+
+def test_parse_plain_stage_answer():
+    parsed = parse_plain_stage("The answer is \\boxed{42}.", "answer")
+    assert parsed.ok
+    assert parsed.answer == "The answer is \\boxed{42}."
+    assert not parse_plain_stage("", "answer").ok
+
+
+def test_parse_plain_stage_tolerates_open_tag():
+    parsed = parse_plain_stage("<thinking>a short thought", "thinking")
+    assert parsed.ok
+    assert parsed.thinking == "a short thought"
+
+
 TESTS = [
     test_parse_all_tags,
     test_parse_stage_missing,
@@ -100,6 +126,10 @@ TESTS = [
     test_extract_answer_prefers_boxed,
     test_extract_answer_no_boxed,
     test_normalize_answer,
+    test_parse_plain_stage_thinking,
+    test_parse_plain_stage_confirm,
+    test_parse_plain_stage_answer,
+    test_parse_plain_stage_tolerates_open_tag,
 ]
 
 

@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-18 15:30 (Asia/Shanghai)  
+**As of:** 2026-12-18 16:30 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,12 +8,56 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 is **blocked on output format** (parse 0/10).
-> Pull the 2026-12-18 fix and **rerun T5** (10 problems,
-> `Qwen/Qwen2.5-Math-1.5B-Instruct`, `float16`, one 2080 Ti 11GB). Report parse
-> rate, wall time, tokens/s, VRAM. Do not start T6 or RL until parse ≥90%.
+> **If you read only one thing:** T5 is **blocked after rerun #2** (chat template
+> works, but the 1.5B model does not close the XML tags; parse 0/10). Pull the
+> plain-text fix and **rerun T5** with `--run-label smoke_2026-12-18b`. Report
+> stage-valid rate, consensus, tokens/s, VRAM. Do not start T6 or RL until T5 passes.
 
-## 0. 2026-12-18 update — T5 blocked; chat-template fix applied
+## 0. CURRENT (2026-12-18 16:30) — rerun #2: switch to plain-text stage output
+
+- T5 rerun #2 (job `1130234`, 2080 Ti 11GB, FP16, commit `1b0a083`) completed
+  without crash/OOM. `chat_template=true`, `force_tag_prefix=true`; still
+  `parsed_ok 0/10`, `consensus 0/10`. The model now starts the requested
+  opening tag, but writes a full solution and often does not close
+  `<thinking>` within the 200-token cap; message/plan/confirm outputs include
+  repeated tags, empty content, and invalid decisions. See the 2026-12-18
+  rerun entry in `DEVLOG.md` and `results/summary/t5_smoke_2026-12-18.md`.
+- **Decision:** stop requiring XML tags. The environment already calls the
+  model separately per stage, so stage boundaries are enforced by the
+  harness; tags are redundant for a 1.5B model. Default protocol is now
+  `output_format: plain`:
+  - thinking / message / plan = short plain text (plan uses
+    Method / Key conditions / Steps headings);
+  - confirm = exactly `ACCEPT` or `OBJECTION: one specific reason`;
+  - execute = plain solution with the final answer in `\boxed{}`.
+  Prompts simplified; `parse_plain_stage` validates non-empty content and
+  confirm decisions. Old tag mode remains via `--output-format tag` for
+  diagnostics only. See `docs/protocol.md`.
+- **Next task: `git pull`, then rerun T5** with the default plain config and
+  new labels (do not overwrite the two failed runs):
+
+  ```bash
+  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
+    --dtype float16 --num-problems 10 --max-level 2 \
+    --output results/raw/smoke_2026-12-18b.json \
+    --summary results/summary/t5_smoke_2026-12-18b.json \
+    --run-label smoke_2026-12-18b
+  ```
+
+  Use the same Slurm partition / 1x 2080 Ti as before; do not run on the login
+  node. Confirm the output meta has `"output_format": "plain"` and
+  `chat_template: true`.
+- **T5 rerun acceptance:** stage-valid rate ≥90% (thinking/message/plan
+  non-empty; confirm valid ACCEPT/OBJECTION; answer non-empty/boxed); report
+  consensus, tokens/s, VRAM, wall time; fill
+  `results/summary/t5_smoke_2026-12-18b.md` from the template and update
+  `DEVLOG.md` / `TASKS.md`. T5 → Done only if accepted. If stage-valid passes
+  but consensus is 0, T6 still waits for a confirmation-format fix.
+- If plain mode still has low confirmation validity: next fallback is SFT cold
+  start / a dedicated binary confirmation prompt. Do not start T6/RL until T5
+  passes.
+
+## 0a. Previous update (2026-12-18 15:30) — chat-template fix applied
 
 - T5 (job `1128116`, 2080 Ti 11GB, FP16) ran 10/10 without crash/OOM, but
   `parsed_ok 0/10`, `consensus 0/10`, 2 rounds for all; message/plan never
@@ -65,7 +109,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: parse 0/10; chat-template fix applied; rerun pending** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #2 parse 0/10 (tags not closed); plain-text mode implemented; rerun pending** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -82,19 +126,21 @@ Blackwell node is currently down.
 
 - Repository skeleton and protocol prompts/parser/mock policy/C4 runner
   (`src/`, `tests/`, `docs/protocol.md`).
-- `python tests/test_parser.py` → 11/11 pass; `python tests/test_environment.py`
-  → 5/5 pass; `python scripts/run_mock_episode.py` → one mock C4 episode reaches
-  consensus.
+- `python tests/test_parser.py` → 15/15 pass; `python tests/test_environment.py`
+  → 7/7 pass; `python tests/test_hf_policy_format.py` → 5/5 pass;
+  `python scripts/run_mock_episode.py` → one mock C4 episode reaches consensus.
 - Commit `d36026a` is the initial skeleton. Later local changes (scope
   confirmation + these handoff docs) are committed by the team.
 - T2/T3 are Done (cluster access, model/download, data dedup; see `DEVLOG.md`).
-- T5 real-model run exists: `results/summary/t5_smoke_2026-12-17.json`
-  (blocked, parse 0/10); raw logs are in `results/raw/` on the cluster.
-- **Not yet verified:** parse after the chat-template fix, exact token counts
-  after chat template, C2/C3 fork, Math-Verify evaluation, 7B baseline, SFT/RL.
-- `src/hf_policy.py` (`HFCausalLMPolicy`) is now patched to use the chat
-  template; it still needs the GPU rerun (the first run used the old raw-prompt
-  path).
+- T5 real-model runs exist: `results/summary/t5_smoke_2026-12-17.json`
+  (blocked, parse 0/10) and `results/summary/t5_smoke_2026-12-18.json`
+  (rerun #2, parse 0/10, tags not closed); raw logs are in `results/raw/` on
+  the cluster.
+- **Not yet verified:** plain-text stage-valid rate, consensus after the
+  plain-text switch, C2/C3 fork, Math-Verify evaluation, 7B baseline, SFT/RL.
+- `src/hf_policy.py` (`HFCausalLMPolicy`) uses the chat template; the
+  2026-12-18 rerun confirmed `chat_template=true`, but XML tags still failed.
+  The new plain mode avoids tags.
 - The default `WhitespaceTokenCounter` is a mock placeholder. For T5, use a
   tokenizer-based counter (snippet below); after 2026-12-18 the policy also
   reports exact input/output token counts to `Usage`.

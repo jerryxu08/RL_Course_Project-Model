@@ -14,8 +14,15 @@ from src.mock_policy import MockPolicy  # noqa: E402
 from src.reward import ExactMatchVerifier, compute_reward  # noqa: E402
 
 
-def _run(mock: MockPolicy, *, problem_index: int = 0, max_rounds: int | None = None):
+def _run(
+    mock: MockPolicy,
+    *,
+    problem_index: int = 0,
+    max_rounds: int | None = None,
+    output_format: str = "tag",
+):
     cfg = load_config()
+    cfg["protocol"]["output_format"] = output_format
     if max_rounds is not None:
         cfg["protocol"]["max_rounds"] = max_rounds
     runner = ProtocolRunner(mock, cfg=cfg)
@@ -44,6 +51,29 @@ def test_mock_episode_timeout():
     assert result.final_plan
     assert len(result.plans) == 2
     assert len(result.confirmations) == 2
+
+
+def test_plain_mock_episode_consensus():
+    result = _run(
+        MockPolicy(answer="42", accept_every_round=True, plain=True),
+        output_format="plain",
+    )
+    assert result.parsed_ok
+    assert result.consensus is True
+    assert result.rounds == 1
+    assert "Method:" in result.final_plan
+    assert "\\boxed{42}" in result.answers["A"]
+
+
+def test_plain_mock_episode_timeout():
+    result = _run(
+        MockPolicy(answer="42", accept_every_round=False, plain=True),
+        output_format="plain",
+        max_rounds=2,
+    )
+    assert result.parsed_ok
+    assert result.consensus is False
+    assert result.rounds == 2
 
 
 def test_writer_rotation_depends_on_problem_index():
@@ -88,6 +118,8 @@ def test_reward_partial_and_budget():
 TESTS = [
     test_mock_episode_consensus,
     test_mock_episode_timeout,
+    test_plain_mock_episode_consensus,
+    test_plain_mock_episode_timeout,
     test_writer_rotation_depends_on_problem_index,
     test_reward_shape,
     test_reward_partial_and_budget,

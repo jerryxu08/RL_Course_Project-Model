@@ -1,9 +1,10 @@
-# Protocol Spec (v0 skeleton)
+# Protocol Spec (v0.2)
 
-Status: 2026-12-16. This skeleton implements the **C4** protocol (independent
-thinking → exchange → plan → simultaneous confirmation → execution). The
-three-way fork for C2/C3/C4 is task **T8** and will be built on top of the same
-building blocks.
+Status: 2026-12-18. Default output is now **plain text** (`output_format:
+plain`); stage boundaries are enforced by separate model calls. This skeleton
+implements the **C4** protocol (independent thinking → exchange → plan →
+simultaneous confirmation → execution). The three-way fork for C2/C3/C4 is task
+**T8** and will be built on top of the same building blocks.
 
 ## 1. Roles
 
@@ -30,15 +31,23 @@ This follows the proposal's wording: “A、B 同时看到对方的推导，各�
 The executor is the strict bottleneck: if the plan is incomplete, the executor
 cannot recover the missing derivation.
 
-## 3. Stages, tags, limits
+## 3. Stages, outputs, limits
 
-| Stage | Tag | Limit (initial) | Content |
+Since the 2026-12-18 T5 rerun, default `output_format` is **plain** (XML tags
+were too brittle for the 1.5B model). Stage boundaries are enforced by
+separate model calls; the model writes only the stage content.
+
+| Stage | Plain output (default) | Limit (initial) | Content |
 |---|---|---|---|
-| Independent thinking | `<thinking>...</thinking>` | 200 tokens | Initial method + key intermediate conclusions; not a full solution |
-| Exchange | `<message>...</message>` | 100 tokens | What was learned from the peer / what is doubted / evidence |
-| Plan | `<plan>...</plan>` | 150 tokens | `Method: ...` / `Key conditions: ...` / `Steps: ...`; self-contained; no final numeric answer |
-| Confirmation | `<confirm>accept</confirm>` or `<confirm>objection: ...</confirm>` | 30 tokens | Simultaneous; specific objection |
-| Execution | `<answer>...</answer>` with `\boxed{...}` | 300 tokens | Uses only problem + final plan |
+| Independent thinking | plain text | 200 tokens | Initial method + key intermediate conclusions; not a full solution |
+| Exchange | plain text | 100 tokens | What was learned from the peer / what is doubted / evidence |
+| Plan | plain text with `Method:` / `Key conditions:` / `Steps:` headings | 150 tokens | self-contained; no final numeric answer |
+| Confirmation | exactly `ACCEPT` or `OBJECTION: one specific reason` | 30 tokens | Simultaneous; specific objection |
+| Execution | plain solution with `\boxed{...}` | 300 tokens | Uses only problem + final plan |
+
+Legacy **tag mode** (`output_format: tag`, diagnostic only) uses
+`<thinking>`, `<message>`, `<plan>`, `<confirm>`, `<answer>` blocks and the same
+limits. The old tag prompts remain in `src/prompts.py`.
 
 Additional rules:
 
@@ -59,9 +68,11 @@ Additional rules:
 
 `src/parser.py`:
 
-- Tags are case-insensitive and may span newlines.
-- If a tag appears more than once, the **last** occurrence wins.
-- `parse_stage(text, expected_tag)` reports the missing tag.
+- `parse_plain_stage(text, expected_tag)` is the default: it uses the reply as
+  the stage content (tolerating leftover old-style tags), requires non-empty
+  content, and validates confirmation as ACCEPT/OBJECTION.
+- `parse_stage(text, expected_tag)` is the legacy tag parser: tags are
+  case-insensitive, may span newlines, and the **last** occurrence wins.
 - `parse_confirmation` normalizes to `accept`, `objection`, or `invalid`.
 - `extract_boxed` handles nested braces (e.g., `\boxed{\frac{1}{2}}`).
 - `normalize_answer` is a placeholder for the mock; real evaluation must use
@@ -107,22 +118,28 @@ Same problem, same A/B, same discussion record up to a plan version:
 
 ## 7. MockPolicy
 
-`src/mock_policy.py` emits a valid tagged block for each stage. It reads the
-`[STAGE: ...]`, `[ROLE: ...]`, and `[ROUND: ...]` markers. It is **not** a math
-solver; it exists to test the protocol, parser, token accounting and reward on
-a CPU. `accept_every_round=False` exercises the timeout branch.
+`src/mock_policy.py` emits stage-appropriate content. `plain=True` emits the
+plain-text protocol; the default `plain=False` keeps legacy tagged outputs for
+tests. It reads the `[STAGE: ...]`, `[ROLE: ...]`, and `[ROUND: ...]` markers.
+It is **not** a math solver; it exists to test the protocol, parser, token
+accounting and reward on a CPU. `accept_every_round=False` exercises the
+timeout branch.
 
 ## 8. Real policy / next steps
 
 - `src/hf_policy.py` is an optional Hugging Face wrapper (not imported by the
-  CPU tests). It applies the tokenizer's chat template by default and accepts
-  an expected-tag `prefix` from `ProtocolRunner` (e.g. `<thinking>`).
-- **Important (2026-12-18):** the first T5 run (0/10 parse) fed the raw protocol
-  prompt directly to the tokenizer without the chat template, so
-  Qwen2.5-Math-1.5B-Instruct continued the text with full solutions. Use
-  `use_chat_template=True` (default); `configs/protocol.yaml` has
-  `force_tag_prefix: true`. `run_smoke.py --no-chat-template/--no-tag-prefix`
-  are diagnostic-only switches.
+  CPU tests). It applies the tokenizer's chat template by default and records
+  exact input/output token counts. In **tag mode only** it accepts an
+  expected-tag `prefix` from `ProtocolRunner` (e.g. `<thinking>`); plain mode
+  does not use a prefix.
+- **2026-12-18 findings:** the first T5 run (0/10) bypassed the chat template
+  (raw continuation). The second run enabled `chat_template=true` and
+  `force_tag_prefix=true`: outputs started with the expected tag, but the 1.5B
+  model wrote full solutions without closing tags (message/plan/confirm often
+  malformed), so parse was still 0/10. Default is now plain-text output:
+  `configs/protocol.yaml` has `output_format: plain`; system prompt is generic;
+  `run_smoke.py --output-format {plain,tag}` can override. `--no-chat-template`
+  / `--no-tag-prefix` are diagnostic-only switches.
 - Test it on the cloud GPU before a large run.
 - Download via `scripts/download_models.sh` / `scripts/download_data.sh`
   (HF mirror or ModelScope).

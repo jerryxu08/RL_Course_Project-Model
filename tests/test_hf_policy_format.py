@@ -79,7 +79,9 @@ def test_render_chat_prompt_uses_template():
 
 def test_runner_passes_expected_prefixes():
     policy = RecordingPolicy()
-    runner = ProtocolRunner(policy, cfg=load_config())
+    cfg = load_config()
+    cfg["protocol"]["output_format"] = "tag"
+    runner = ProtocolRunner(policy, cfg=cfg)
     result = runner.run_episode("What is 6 * 7?")
     assert result.parsed_ok
     assert policy.prefixes[:5] == [
@@ -96,6 +98,7 @@ def test_runner_passes_expected_prefixes():
 def test_runner_can_disable_prefix():
     policy = RecordingPolicy()
     cfg = load_config()
+    cfg["protocol"]["output_format"] = "tag"
     cfg["protocol"]["force_tag_prefix"] = False
     runner = ProtocolRunner(policy, cfg=cfg)
     result = runner.run_episode("What is 6 * 7?")

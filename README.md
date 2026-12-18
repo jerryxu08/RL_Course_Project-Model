@@ -2,7 +2,7 @@
 
 **Course:** SI252 Reinforcement Learning: Networked Model Collaboration  
 **Project:** Learning to Agree on a Plan for Collaborative Reasoning with Small Language Models  
-**Status:** 2026-12-18 — T2/T3 done; T5 smoke blocked on output format (`parsed_ok 0/10`); chat-template fix applied, rerun pending. C2/C3 fork and RL not started.
+**Status:** 2026-12-18 — T2/T3 done; T5 blocked after rerun #2 (XML tags not reliably closed, parse 0/10); plain-text stage mode implemented, rerun pending. C2/C3 fork and RL not started.
 
 This is the starting point for the course project. It implements the **C4**
 protocol (independent thinking → exchange → plan → simultaneous confirmation →
@@ -14,8 +14,9 @@ reward can be tested on a CPU before a GPU is rented.
 If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
 first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
 [`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. The current next task is
-**the T5 rerun** after the 2026-12-18 chat-template fix: a 10-problem smoke test
-on a 2080 Ti 11GB with the 1.5B model in `float16`. See `HANDOFF.md` §0.
+**the T5 rerun** after the 2026-12-18 plain-text fix: a 10-problem smoke test
+on a 2080 Ti 11GB with the 1.5B model in `float16`, `--run-label smoke_2026-12-18b`.
+See `HANDOFF.md` §0.
 
 ## Quick start (CPU, no model)
 

@@ -75,6 +75,48 @@ def parse_stage(text: str | None, expected_tag: str) -> ParsedResponse:
     return parsed
 
 
+def parse_plain_stage(text: str | None, expected_tag: str) -> ParsedResponse:
+    """Parse a plain-text stage output, tolerating leftover old-style tags.
+
+    The stage boundary is enforced by the environment (one model call per
+    stage), so no XML tag is required. If the model still emits an old-style
+    tag, its content is used; otherwise the whole reply is the content.
+    ``confirm`` requires ACCEPT or OBJECTION (via parse_confirmation); the
+    other stages only require non-empty content.
+    """
+    raw = (text or "").strip()
+    parsed = ParsedResponse(raw=raw)
+
+    tagged = parse_response(raw)
+    content = tagged.get(expected_tag) if expected_tag in TAGS else None
+    if content is None:
+        opening = f"<{expected_tag}>"
+        closing = f"</{expected_tag}>"
+        content = raw
+        if content.lower().startswith(opening.lower()):
+            content = content[len(opening):]
+        if content.lower().endswith(closing.lower()):
+            content = content[: -len(closing)]
+        content = content.strip()
+
+    if expected_tag == "confirm":
+        parsed.confirm = content
+        if parse_confirmation(content).decision == "invalid":
+            parsed.missing.append("confirm")
+    elif expected_tag == "answer":
+        parsed.answer = content
+        if not content:
+            parsed.missing.append("answer")
+    elif expected_tag in ("thinking", "message", "plan"):
+        setattr(parsed, expected_tag, content)
+        if not content:
+            parsed.missing.append(expected_tag)
+    else:
+        parsed.missing.append(expected_tag)
+
+    return parsed
+
+
 def parse_confirmation(text: str | None) -> Confirmation:
     """Normalize a <confirm> payload into accept / objection / invalid."""
     raw = (text or "").strip()

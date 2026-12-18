@@ -196,3 +196,162 @@ def format_reminder(expected_tag: str) -> str:
         f"block that starts with <{expected_tag}> and ends with </{expected_tag}>. "
         "Do not repeat the problem or write a solution outside the block."
     )
+
+
+# ---------------------------------------------------------------------------
+# Plain-text protocol prompts (default since the 2026-12-18 T5 rerun).
+#
+# The 1.5B math model follows the chat template but does not reliably close
+# XML-like tags (it writes a full solution, repeats tags, or omits closing
+# tags). Stage boundaries are already enforced by separate model calls, so the
+# tags are unnecessary; the model only has to write the content for the stage.
+# ---------------------------------------------------------------------------
+
+
+def initial_prompt_plain(role: str, problem: str) -> str:
+    return f"""[STAGE: {STAGE_INITIAL}]
+[ROLE: {role}]
+[PROBLEM]
+{problem}
+
+You are one of two small models working on this math problem. This is your independent thinking turn; the other model cannot see it yet.
+In 2-3 sentences, state your initial method and the key intermediate conclusions. Do not compute the final numeric answer and do not write a full solution. Keep it under 60 words.
+Write plain text only; do not use XML tags or markdown fences.
+"""
+
+
+def message_prompt_plain(
+    role: str,
+    problem: str,
+    own_thinking: str,
+    peer_thinking: str,
+    previous_context: str,
+    round_no: int,
+) -> str:
+    previous = previous_context.strip() or "(none; this is the first round)"
+    return f"""[STAGE: {STAGE_MESSAGE}]
+[ROLE: {role}]
+[ROUND: {round_no}]
+[PROBLEM]
+{problem}
+
+[YOUR_INITIAL_THOUGHT]
+{own_thinking}
+
+[PEER_INITIAL_THOUGHT]
+{peer_thinking}
+
+[PREVIOUS_ROUNDS]
+{previous}
+
+You have now seen the other model's initial thought. Write one short message (under 50 words) to the other model: say what you learned from their thought, name one step you doubt or want checked, and give your evidence. Do not solve the problem. Write plain text only; do not use XML tags.
+"""
+
+
+def plan_prompt_plain(
+    problem: str,
+    writer_role: str,
+    thinking_a: str,
+    thinking_b: str,
+    messages_text: str,
+    previous_context: str,
+    round_no: int,
+) -> str:
+    previous = previous_context.strip() or "(none; this is the first plan)"
+    messages = messages_text.strip() or "(no messages yet)"
+    return f"""[STAGE: {STAGE_PLAN}]
+[ROLE: {writer_role}]
+[ROUND: {round_no}]
+[PROBLEM]
+{problem}
+
+[INITIAL_THOUGHT_A]
+{thinking_a}
+
+[INITIAL_THOUGHT_B]
+{thinking_b}
+
+[MESSAGES]
+{messages}
+
+[PREVIOUS_ROUNDS]
+{previous}
+
+You are the plan writer. Write one self-contained plan that both models can execute. Use exactly these three headings:
+Method: ...
+Key conditions: ...
+Steps: ...
+Do not give the final numeric answer. The executor will see only the problem and this plan. Keep it under 120 words. Write plain text only; do not use XML tags.
+"""
+
+
+def confirm_prompt_plain(
+    role: str,
+    problem: str,
+    plan: str,
+    own_thinking: str,
+    peer_thinking: str,
+    messages_text: str,
+    previous_context: str,
+    round_no: int,
+) -> str:
+    previous = previous_context.strip() or "(none)"
+    messages = messages_text.strip() or "(no messages yet)"
+    return f"""[STAGE: {STAGE_CONFIRM}]
+[ROLE: {role}]
+[ROUND: {round_no}]
+[PROBLEM]
+{problem}
+
+[PLAN_TO_CONFIRM]
+{plan}
+
+[YOUR_INITIAL_THOUGHT]
+{own_thinking}
+
+[PEER_INITIAL_THOUGHT]
+{peer_thinking}
+
+[MESSAGES]
+{messages}
+
+[PREVIOUS_ROUNDS]
+{previous}
+
+Decide whether you accept this plan. Reply with exactly one line:
+ACCEPT
+or
+OBJECTION: one specific reason
+Do not write anything else. Do not solve the problem. Write plain text only; do not use XML tags.
+"""
+
+
+def execute_prompt_plain(problem: str, plan: str) -> str:
+    return f"""[STAGE: {STAGE_EXECUTE}]
+[ROLE: EXECUTOR]
+[PROBLEM]
+{problem}
+
+[PLAN]
+{plan}
+
+You are the executor. You do not see the other models' thoughts or messages. Use the problem and the plan to solve it. Keep the solution concise and put the final answer in {BOXED}. Write plain text only; do not use XML tags.
+"""
+
+
+def format_reminder_plain(expected_tag: str) -> str:
+    if expected_tag == "confirm":
+        return (
+            "Your previous reply was not a valid decision. Reply with exactly "
+            "one line: ACCEPT or OBJECTION: one specific reason. Write plain "
+            "text only; no XML tags."
+        )
+    if expected_tag == "answer":
+        return (
+            "Your previous reply was empty or did not answer. Use the plan and "
+            f"put the final answer in {BOXED}. Write plain text only; no XML tags."
+        )
+    return (
+        "Your previous reply was empty or did not follow the stage instruction. "
+        "Reply in plain text only; do not use XML tags, and do not write a full solution."
+    )

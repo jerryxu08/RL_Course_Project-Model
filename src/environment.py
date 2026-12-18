@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .config import load_config
-from .parser import parse_confirmation, parse_stage
+from .parser import parse_confirmation, parse_plain_stage, parse_stage
 from .prompts import (
     STAGE_CONFIRM,
     STAGE_EXECUTE,
@@ -25,11 +25,17 @@ from .prompts import (
     STAGE_MESSAGE,
     STAGE_PLAN,
     confirm_prompt,
+    confirm_prompt_plain,
     execute_prompt,
+    execute_prompt_plain,
     format_reminder,
+    format_reminder_plain,
     initial_prompt,
+    initial_prompt_plain,
     message_prompt,
+    message_prompt_plain,
     plan_prompt,
+    plan_prompt_plain,
 )
 
 
@@ -137,6 +143,7 @@ class ProtocolRunner:
         self.max_tokens = self.protocol["max_tokens"]
         self.max_rounds = int(self.protocol["max_rounds"])
         self.parse_retries = int(self.protocol.get("parse_retries", 1))
+        self.output_format = str(self.protocol.get("output_format", "tag")).lower()
         self.force_tag_prefix = bool(self.protocol.get("force_tag_prefix", True))
         self.base_seed = int(self.cfg.get("decoding", {}).get("seed", 0))
 
@@ -159,10 +166,19 @@ class ProtocolRunner:
     ) -> str:
         text = ""
         for attempt in range(self.parse_retries + 1):
-            attempt_prompt = prompt if attempt == 0 else prompt + "\n\n" + format_reminder(expected_tag)
+            reminder = (
+                format_reminder_plain(expected_tag)
+                if self.output_format == "plain"
+                else format_reminder(expected_tag)
+            )
+            attempt_prompt = prompt if attempt == 0 else prompt + "\n\n" + reminder
             seed_value = self.base_seed + self._call_index
             self._call_index += 1
-            prefix = f"<{expected_tag}>" if self.force_tag_prefix else None
+            prefix = (
+                f"<{expected_tag}>"
+                if self.output_format == "tag" and self.force_tag_prefix
+                else None
+            )
             text = policy.generate(
                 attempt_prompt,
                 max_tokens=max_tokens,
@@ -178,7 +194,11 @@ class ProtocolRunner:
                 input_tokens=getattr(policy, "last_input_tokens", None),
                 output_tokens=getattr(policy, "last_output_tokens", None),
             )
-            parsed = parse_stage(text, expected_tag)
+            parsed = (
+                parse_plain_stage(text, expected_tag)
+                if self.output_format == "plain"
+                else parse_stage(text, expected_tag)
+            )
             self.raw_log.append(
                 {
                     "stage": stage,
@@ -192,7 +212,11 @@ class ProtocolRunner:
                 return (parsed.get(expected_tag) or "").strip()
 
         self._parsed_ok = False
-        parsed = parse_stage(text, expected_tag)
+        parsed = (
+            parse_plain_stage(text, expected_tag)
+            if self.output_format == "plain"
+            else parse_stage(text, expected_tag)
+        )
         return (parsed.get(expected_tag) or "").strip()
 
     @staticmethod
@@ -249,8 +273,11 @@ class ProtocolRunner:
     # ------------------------------------------------------------------
     def run_initial(self, problem: str) -> dict[str, str]:
         thinking: dict[str, str] = {}
+        prompt_builder = (
+            initial_prompt_plain if self.output_format == "plain" else initial_prompt
+        )
         for role in self.protocol["roles"]:
-            prompt = initial_prompt(role, problem)
+            prompt = prompt_builder(role, problem)
             thinking[role] = self._generate_with(
                 self.policy,
                 prompt,
@@ -270,9 +297,12 @@ class ProtocolRunner:
     ) -> dict[str, str]:
         roles = self.protocol["roles"]
         messages: dict[str, str] = {}
+        prompt_builder = (
+            message_prompt_plain if self.output_format == "plain" else message_prompt
+        )
         for role in roles:
             other = self._other(role, roles)
-            prompt = message_prompt(
+            prompt = prompt_builder(
                 role=role,
                 problem=problem,
                 own_thinking=thinking.get(role, ""),
@@ -300,7 +330,8 @@ class ProtocolRunner:
         writer: str,
     ) -> str:
         roles = self.protocol["roles"]
-        prompt = plan_prompt(
+        prompt_builder = plan_prompt_plain if self.output_format == "plain" else plan_prompt
+        prompt = prompt_builder(
             problem=problem,
             writer_role=writer,
             thinking_a=thinking.get(roles[0], ""),
@@ -329,9 +360,12 @@ class ProtocolRunner:
     ) -> dict[str, dict[str, Any]]:
         roles = self.protocol["roles"]
         confirmations: dict[str, dict[str, Any]] = {}
+        prompt_builder = (
+            confirm_prompt_plain if self.output_format == "plain" else confirm_prompt
+        )
         for role in roles:
             other = self._other(role, roles)
-            prompt = confirm_prompt(
+            prompt = prompt_builder(
                 role=role,
                 problem=problem,
                 plan=plan,
@@ -360,8 +394,11 @@ class ProtocolRunner:
     def run_execute(self, problem: str, plan: str) -> dict[str, str]:
         roles = self.protocol["roles"]
         answers: dict[str, str] = {}
+        prompt_builder = (
+            execute_prompt_plain if self.output_format == "plain" else execute_prompt
+        )
         for role in roles:
-            prompt = execute_prompt(problem, plan)
+            prompt = prompt_builder(problem, plan)
             answers[role] = self._generate_with(
                 self.executor,
                 prompt,

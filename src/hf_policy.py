@@ -17,9 +17,9 @@ from __future__ import annotations
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are a careful math assistant. Follow the user's requested output "
-    "format exactly: reply with only the single XML-like tagged block that "
-    "is requested. Do not repeat the prompt, do not use markdown fences, "
-    "and do not write anything outside the tags."
+    "format exactly. Reply with only the requested content; do not repeat the "
+    "prompt, do not use markdown fences unless explicitly asked, and do not "
+    "write anything outside the requested format."
 )
 
 

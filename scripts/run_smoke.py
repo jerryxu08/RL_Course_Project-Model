@@ -128,7 +128,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--no-tag-prefix",
         action="store_true",
-        help="Diagnostic only: disable the forced expected-tag prefix.",
+        help="Diagnostic only: disable the forced expected-tag prefix (tag mode only).",
+    )
+    parser.add_argument(
+        "--output-format",
+        choices=["plain", "tag"],
+        default=None,
+        help="Override protocol.output_format for this run (default: config).",
     )
     return parser.parse_args(argv)
 
@@ -327,6 +333,8 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config(args.config)
     if args.no_tag_prefix:
         config["protocol"]["force_tag_prefix"] = False
+    if args.output_format:
+        config["protocol"]["output_format"] = args.output_format
     if args.dtype not in {"float16", "bfloat16"}:
         raise ValueError("--dtype must be float16 or bfloat16")
 
@@ -407,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         meta["chat_template"] = bool(policy.use_chat_template)
         meta["system_prompt"] = policy.system_prompt
+        meta["output_format"] = config["protocol"].get("output_format", "plain")
         meta["force_tag_prefix"] = bool(config["protocol"].get("force_tag_prefix", True))
         meta["policy_class"] = type(policy).__name__
         meta["load_time_s"] = round(time.perf_counter() - load_started, 3)

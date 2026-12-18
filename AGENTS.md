@@ -52,8 +52,10 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 
 ## Current remote task
 
-**T5 rerun:** pull the 2026-12-18 chat-template fix, then rerun the 10-problem
-smoke test on one 2080 Ti 11GB with `Qwen/Qwen2.5-Math-1.5B-Instruct` in
-`float16`. T5 was blocked at parse 0/10 (raw prompts bypassed the chat
-template). See `HANDOFF.md` §0 for the status and rerun command. After T5
-passes (parse ≥90%), the next card is T6 (50–100 problem pilot).
+**T5 rerun #3 (plain-text mode):** pull the 2026-12-18 plain-text fix, then
+rerun the 10-problem smoke test on one 2080 Ti 11GB with
+`Qwen/Qwen2.5-Math-1.5B-Instruct` in `float16`. The chat-template fix worked
+but XML tags still failed (0/10); the default protocol is now `output_format:
+plain` (stage boundaries are enforced by separate calls). See `HANDOFF.md` §0
+for the status and rerun command. After T5 passes (stage-valid rate ≥90%;
+report consensus), the next card is T6 (50–100 problem pilot).

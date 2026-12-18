@@ -17,8 +17,12 @@ protocol:
   lambda_comm: 0.1
   total_token_budget: 3000
   parse_retries: 1
-  # Prepend the expected opening tag (e.g. "<thinking>") to the chat prompt's
-  # assistant turn. This makes the model continue from the right tag.
+  # plain: model writes the stage content; the environment enforces stage
+  # boundaries by calling the model separately per stage.
+  # tag: legacy XML-tag mode (kept for diagnostics / larger models).
+  output_format: plain
+  # Only used in tag mode: prepend the expected opening tag (e.g. "<thinking>")
+  # to the chat prompt's assistant turn.
   force_tag_prefix: true
   writer_rotation: "problem_round"
 

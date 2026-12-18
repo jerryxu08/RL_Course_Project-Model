@@ -29,6 +29,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "lambda_comm": 0.1,
         "total_token_budget": 3000,
         "parse_retries": 1,
+        "output_format": "plain",
         "force_tag_prefix": True,
         "writer_rotation": "problem_round",
     },

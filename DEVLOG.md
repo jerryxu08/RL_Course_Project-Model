@@ -1,5 +1,29 @@
 # DEVLOG
 
+## 2026-12-18 — T5 rerun #2 diagnosis: switch to plain-text stage output
+
+**Finding**
+
+- Rerun #2 (job `1130234`, 2080 Ti 11GB, FP16, commit `1b0a083`, `chat_template=true`, `force_tag_prefix=true`): 10/10 no OOM; `parsed_ok 0/10`; `consensus 0/10`; 2 rounds each. `thinking` parsed 0/10.
+- The model now starts the expected `<thinking>` opening tag (prefix works), but writes a complete solution and never closes the tag within the 200-token cap. `message`/`plan`/`confirm` often repeat tags, return only `<message> <message>`, or degenerate into `\end{block}` / tag loops; confirm is often not ACCEPT/OBJECTION. So strict XML-tag following is not robust for a 1.5B model.
+- Design fix: the environment already calls the model separately per stage, so stage boundaries are enforced by the harness; XML tags are redundant. Use plain-text stage outputs.
+
+**Change (local, awaiting push + rerun)**
+
+- `protocol.output_format: plain` default (`configs/protocol.yaml`, `src/config.py`); legacy tag mode remains selectable via `run_smoke.py --output-format tag` for diagnostics.
+- `src/prompts.py`: plain prompts for all stages: thinking/message short plain text; plan asks Method / Key conditions / Steps headings; confirm asks exactly `ACCEPT` or `OBJECTION: one specific reason`; execute asks a plain solution with `\boxed{}`.
+- `src/parser.py`: `parse_plain_stage` (non-empty stage content; confirm validated; tolerates leftover old tags).
+- `src/environment.py`: chooses plain/tag prompts, parser, reminders; tag prefix only in tag mode.
+- `src/hf_policy.py`: system prompt no longer says "XML-like tagged block"; generic format-following prompt. Chat template unchanged.
+- `src/mock_policy.py`: `plain=True` mock outputs; `scripts/run_smoke.py`: `--output-format` and meta `output_format`.
+- Tests: parser 15/15, environment 7/7, format/prefix 5/5; plain mock episode works.
+
+**Next**
+
+- Commit/push; remote agent pulls and reruns T5 with plain labels `smoke_2026-12-18b` (command in `HANDOFF.md` §0).
+- Acceptance: stage-valid rate ≥90% (thinking/message/plan non-empty; confirm valid ACCEPT/OBJECTION; answer non-empty/boxed); report consensus. If consensus is 0, T6 still waits for a confirmation-format fix.
+- Fallback if still low: SFT cold start / dedicated binary confirmation prompt.
+
 ## 2026-12-18 — T5 rerun blocked: chat template + tag prefix still parse 0/10
 
 - Slurm job `1130234` (`sist_gpu53`, 2080 Ti 11GB, FP16, commit `1b0a083`) completed 2026-12-18 15:57:50 with exit 0, 12:48 elapsed, no crash/OOM; model load 19.9s.

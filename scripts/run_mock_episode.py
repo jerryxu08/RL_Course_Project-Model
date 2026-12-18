@@ -24,7 +24,8 @@ from src.reward import ExactMatchVerifier, compute_reward  # noqa: E402
 
 def main() -> None:
     cfg = load_config(ROOT / "configs" / "protocol.yaml")
-    policy = MockPolicy(answer="42", accept_every_round=True)
+    plain = cfg["protocol"].get("output_format", "plain") == "plain"
+    policy = MockPolicy(answer="42", accept_every_round=True, plain=plain)
     runner = ProtocolRunner(policy, cfg=cfg)
     result = runner.run_episode("What is 6 * 7?", problem_index=0)
 
