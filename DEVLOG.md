@@ -1,5 +1,15 @@
 # DEVLOG
 
+## 2026-12-18 — T5 rerun #3 blocked: plain-mode stage-valid 1/10; confirm format is the blocker
+
+- Slurm job `1130454` (`sist_gpu58`, 2080 Ti 11GB, FP16, commit `44bbe07`, `output_format=plain`, `chat_template=true`) completed 2026-12-18 16:36:15, 10:21 elapsed, no crash/OOM; model load 18.5s.
+- 10/10 attempted; runner `parsed_ok 1/10`; stage-valid rate 10%; consensus 1/10; 9 episodes used 2 rounds, episode #10 used 1 round.
+- Non-confirmation stages are now valid: thinking 20/20, message 38/38, plan 19/19, answer 20/20 attempts parsed. Only `confirm` fails: 70/74 attempts invalid; outputs are fragments/prompt echoes such as `[STative: None]`, repeated `[round: 1]`, and `(none)` instead of `ACCEPT` / `OBJECTION: ...`.
+- Answer `\boxed{}` coverage is 7/10; the only stage-valid episode (#10) lacks a boxed answer, so a strict all-stage + boxed test would be 0/10.
+- Peak VRAM: nvidia-smi 10694 MiB (10.44 GiB); torch allocated 4.51 GiB, reserved 10.25 GiB. Wall time 578.8s; tokens/s 28.13; total tokens 168,583 (input 152,301 + output 16,282); C_comm 7,770.
+- Artifacts: `results/raw/smoke_2026-12-18b.json`, `results/summary/t5_smoke_2026-12-18b.json`, `results/summary/smoke_2026-12-18b.json`, `results/summary/t5_smoke_2026-12-18b.md`.
+- T5 remains Blocked. T6 and RL wait. Next fix: a dedicated binary confirmation prompt (optionally a forced ACCEPT/OBJECTION prefix or higher confirm token cap), plus an answer-boxed check; SFT cold start if that still fails. Rerun T5 after the fix.
+
 ## 2026-12-18 — T5 rerun #2 diagnosis: switch to plain-text stage output
 
 **Finding**

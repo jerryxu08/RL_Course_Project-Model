@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-18
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked after rerun #2 (tags not closed); plain-text mode implemented, rerun pending; T6 waits; do not start RL.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked after rerun #3 (plain mode stage-valid 1/10; confirm invalid); T6 waits; do not start RL.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Rerun `1130234` with chat template + forced prefix still `parsed_ok 0/10`; thinking 0/10, no closing tags; no crash/OOM | Plain-text output mode implemented (`output_format: plain`); rerun T5 with new labels; T6 and RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Rerun #3 `1130454` plain mode: stage-valid 1/10; only confirm fails (70/74 attempts invalid); non-confirm stages valid; answer boxed 7/10; no OOM | Dedicated binary confirmation prompt / forced prefix / higher confirm cap, boxed-answer check, or SFT; rerun T5; T6 and RL wait |
 
 **T5 rerun acceptance:** 10 problems; C4 end-to-end in plain mode; stage-valid rate ≥90% (thinking/message/plan non-empty; confirm valid ACCEPT/OBJECTION; answer non-empty/boxed); report consensus, tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
