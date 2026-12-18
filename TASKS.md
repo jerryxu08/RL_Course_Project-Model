@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-18
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 blocked after rerun #3 (plain mode stage-valid 1/10; confirm invalid); likelihood-choice fix applied, rerun pending; T6 waits; do not start RL.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 stage-valid acceptance met (consensus 0/10); T6 waits for consensus/SFT decision; do not start RL.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Rerun #3 `1130454` plain mode: stage-valid 1/10; only confirm fails (70/74 attempts invalid); non-confirm stages valid; answer boxed 7/10; no OOM | Likelihood-based binary choice implemented (`HFCausalLMPolicy.choose` / `confirmation_method=choice_scoring`); rerun T5 with new labels; T6 and RL wait |
+| — | — | — | — | — | — |
 
 **T5 rerun acceptance:** 10 problems; C4 end-to-end in plain mode; stage-valid rate ≥90% (thinking/message/plan non-empty; confirm decision valid via likelihood choice); report consensus and `\boxed{}` coverage separately (boxed is a diagnostic, not a T5 gate); record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
@@ -47,6 +47,7 @@
 
 | ID | Card | Owner | Completed | Result |
 |---|---|---|---|---|
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Stage-valid 10/10 with plain mode + likelihood-choice confirmation; consensus 0/10 (all 40 choices OBJECTION); `\boxed{}` 7/10; no OOM. T5 acceptance met; consensus needs SFT/stronger prompts before T6. |
 | T3 | Data prep/dedup (MATH-500, DeepScaleR subset) | P3/agent | 12/17 | 500 MATH-500 test rows frozen; DeepScaleR 40,315 raw (40,309 valid, 6 missing answer); removed 3 exact + 5 near test matches, 1,237 exact internal; seed-0 5,000 candidate → 4,973 after 22 internal near duplicates. JSONL validated; stats in `results/summary/t3_data_stats.json`. |
 | T2 | School cluster GPU access + download test | P2 | 12/17 | Slurm login and one 2080 Ti CUDA check passed (`ai_gpu24`); `si252` env created beside `cs172`; Qwen2.5-Math-1.5B-Instruct rev `aafeb0f` (SHA verified) and MATH-500 `test.jsonl` (500 lines) downloaded. Budget rule: school cluster default; paid cloud only if GRPO/RL OOMs. `sist_gpu60` CUDA caveat recorded in DEVLOG. |
 | T4 | Protocol prompts + parser + MockPolicy + CPU tests | P1 | 12/16 | Skeleton created; `python tests/test_parser.py` and `python tests/test_environment.py` pass; `scripts/run_mock_episode.py` runs end to end. Real-model format validation is deferred to T5/T6. |

@@ -1,5 +1,15 @@
 # DEVLOG
 
+## 2026-12-18 — T5 rerun #4: stage-valid 10/10; consensus 0/10 (all OBJECTION)
+
+- Slurm job `1130592` (`ai_gpu24`, 2080 Ti 11GB, FP16, commit `25a881a`, `output_format=plain`, `confirmation_method=choice_scoring`, `chat_template=true`) completed 2026-12-18 17:20:50, 11:00 elapsed, no crash/OOM; model load 19.6s.
+- 10/10 attempted; `parsed_ok 10/10`; stage-valid rate 100%; consensus 0/10; all 10 ran 2 rounds. No stage-format failures.
+- Choice scoring selected `OBJECTION` in all 40 confirmation calls; mean log-probability -15.87 for `ACCEPT` vs -9.61 for `OBJECTION`. Consensus remains unresolved.
+- Answer `\boxed{}` coverage is 7/10 (diagnostic; not a T5 gate).
+- Peak VRAM: nvidia-smi 7610 MiB (7.43 GiB); torch allocated 4.31 GiB, reserved 7.24 GiB. Wall time 621.4s; tokens/s 23.80; total tokens 98,452 (input 83,661 + output 14,791); C_comm 6,302.
+- Artifacts: `results/raw/smoke_2026-12-18c.json`, `results/summary/t5_smoke_2026-12-18c.json`, `results/summary/smoke_2026-12-18c.json`, `results/summary/t5_smoke_2026-12-18c.md`.
+- T5 stage-valid acceptance is met and T5 is moved to Done in TASKS. Consensus 0/10 remains a C4 issue: per HANDOFF, next step is SFT cold start / stronger prompts, not more parser tweaks. T6 and RL wait for that decision.
+
 ## 2026-12-18 — T5 rerun #3: plain mode fixes non-confirm; confirmation via likelihood choice
 
 **Finding**
