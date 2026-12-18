@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-18 16:30 (Asia/Shanghai)  
+**As of:** 2026-12-18 16:50 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,12 +8,52 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 is **blocked after rerun #2** (chat template
-> works, but the 1.5B model does not close the XML tags; parse 0/10). Pull the
-> plain-text fix and **rerun T5** with `--run-label smoke_2026-12-18b`. Report
-> stage-valid rate, consensus, tokens/s, VRAM. Do not start T6 or RL until T5 passes.
+> **If you read only one thing:** T5 is blocked after rerun #3: plain mode made
+> thinking/message/plan/answer valid, but free-form confirmation still fails
+> (70/74 invalid). Pull the likelihood-choice fix and **rerun T5** with
+> `--run-label smoke_2026-12-18c`. Report stage-valid rate, consensus, boxed
+> coverage, tokens/s, VRAM. Do not start T6 or RL until T5 passes.
 
-## 0. CURRENT (2026-12-18 16:30) — rerun #2: switch to plain-text stage output
+## 0. CURRENT (2026-12-18 16:50) — rerun #3: plain mode works except confirmation; use likelihood choice
+
+- T5 rerun #3 (job `1130454`, 2080 Ti 11GB, FP16, commit `44bbe07`,
+  `output_format=plain`, `chat_template=true`): 10/10 no OOM; `parsed_ok 1/10`;
+  consensus 1/10. Non-confirm stages valid: thinking 20/20, message 38/38,
+  plan 19/19, answer 20/20 attempts. **Only confirm fails: 70/74 invalid**;
+  outputs are prompt echoes/fragments (`[STative: None]`, repeated `[round: 1]`,
+  `(none)`), not ACCEPT/OBJECTION. `\boxed{}` coverage 7/10; the sole valid
+  episode #10 has no boxed answer.
+- **Decision:** don't parse free-form confirmation text any more. Plain mode
+  now uses a **likelihood-based binary choice**: a short confirm prompt asks
+  "Should you accept this plan? Answer ACCEPT or OBJECTION", and
+  `HFCausalLMPolicy.choose()` compares the mean log-probability of the
+  `ACCEPT` vs `OBJECTION` continuations. The environment records the chosen
+  decision and choice scores. This minimizes dependence on the 1.5B model
+  following an exact output format. `run_smoke.py` meta now has
+  `confirmation_method`.
+- **Next task: `git pull`, then rerun T5** with new labels (do not overwrite
+  the previous three failed runs):
+
+  ```bash
+  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
+    --dtype float16 --num-problems 10 --max-level 2 \
+    --output results/raw/smoke_2026-12-18c.json \
+    --summary results/summary/t5_smoke_2026-12-18c.json \
+    --run-label smoke_2026-12-18c
+  ```
+
+  Use the same Slurm partition / 1x 2080 Ti as before. Confirm meta has
+  `"output_format": "plain"`, `"confirmation_method": "choice_scoring"`,
+  `"chat_template": true`.
+- **T5 acceptance:** stage-valid rate ≥90% (non-confirm stages non-empty;
+  confirm decision valid via choice scoring); report consensus and `\boxed{}`
+  coverage separately (boxed is a diagnostic, not a T5 gate). Update
+  `results/summary/t5_smoke_2026-12-18c.md`, `DEVLOG.md`, `TASKS.md`.
+- If consensus is still 0 or messages/plans are still full solutions, the next
+  step is SFT cold start / stronger prompts, not more parser tweaks. Do not
+  start T6/RL until T5 passes.
+
+## 0a. Previous update (2026-12-18 16:30) — rerun #2: plain-text switch
 
 - T5 rerun #2 (job `1130234`, 2080 Ti 11GB, FP16, commit `1b0a083`) completed
   without crash/OOM. `chat_template=true`, `force_tag_prefix=true`; still
@@ -57,7 +97,7 @@ is not available to you; the state you need is distilled here and in
   start / a dedicated binary confirmation prompt. Do not start T6/RL until T5
   passes.
 
-## 0a. Previous update (2026-12-18 15:30) — chat-template fix applied
+## 0b. Earlier update (2026-12-18 15:30) — chat-template fix applied
 
 - T5 (job `1128116`, 2080 Ti 11GB, FP16) ran 10/10 without crash/OOM, but
   `parsed_ok 0/10`, `consensus 0/10`, 2 rounds for all; message/plan never
@@ -109,7 +149,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #2 parse 0/10 (tags not closed); plain-text mode implemented; rerun pending** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #3 plain-mode stage-valid 1/10; non-confirm valid; confirm fails; likelihood-choice fix applied; rerun pending** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -127,17 +167,20 @@ Blackwell node is currently down.
 - Repository skeleton and protocol prompts/parser/mock policy/C4 runner
   (`src/`, `tests/`, `docs/protocol.md`).
 - `python tests/test_parser.py` → 15/15 pass; `python tests/test_environment.py`
-  → 7/7 pass; `python tests/test_hf_policy_format.py` → 5/5 pass;
+  → 9/9 pass; `python tests/test_hf_policy_format.py` → 5/5 pass;
   `python scripts/run_mock_episode.py` → one mock C4 episode reaches consensus.
 - Commit `d36026a` is the initial skeleton. Later local changes (scope
   confirmation + these handoff docs) are committed by the team.
 - T2/T3 are Done (cluster access, model/download, data dedup; see `DEVLOG.md`).
 - T5 real-model runs exist: `results/summary/t5_smoke_2026-12-17.json`
-  (blocked, parse 0/10) and `results/summary/t5_smoke_2026-12-18.json`
-  (rerun #2, parse 0/10, tags not closed); raw logs are in `results/raw/` on
-  the cluster.
-- **Not yet verified:** plain-text stage-valid rate, consensus after the
-  plain-text switch, C2/C3 fork, Math-Verify evaluation, 7B baseline, SFT/RL.
+  (blocked, parse 0/10), `results/summary/t5_smoke_2026-12-18.json`
+  (rerun #2, parse 0/10, tags not closed), and
+  `results/summary/t5_smoke_2026-12-18b.json` (rerun #3, plain mode,
+  stage-valid 1/10, confirm fails); raw logs are in `results/raw/` on the
+  cluster.
+- **Not yet verified:** stage-valid rate and consensus after likelihood-based
+  confirmation, boxed coverage, C2/C3 fork, Math-Verify evaluation, 7B
+  baseline, SFT/RL.
 - `src/hf_policy.py` (`HFCausalLMPolicy`) uses the chat template; the
   2026-12-18 rerun confirmed `chat_template=true`, but XML tags still failed.
   The new plain mode avoids tags.

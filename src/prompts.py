@@ -326,6 +326,28 @@ Do not write anything else. Do not solve the problem. Write plain text only; do 
 """
 
 
+def confirm_choice_prompt_plain(
+    role: str,
+    problem: str,
+    plan: str,
+    own_thinking: str,
+) -> str:
+    """Short prompt for likelihood-based confirmation (no free-form output)."""
+    return f"""[STAGE: {STAGE_CONFIRM}]
+[ROLE: {role}]
+[PROBLEM]
+{problem}
+
+[PLAN_TO_CONFIRM]
+{plan}
+
+[YOUR_INITIAL_THOUGHT]
+{own_thinking}
+
+Should you accept this plan? Answer with exactly one word: ACCEPT if you accept it, or OBJECTION if you object.
+"""
+
+
 def execute_prompt_plain(problem: str, plan: str) -> str:
     return f"""[STAGE: {STAGE_EXECUTE}]
 [ROLE: EXECUTOR]

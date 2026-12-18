@@ -416,6 +416,12 @@ def main(argv: list[str] | None = None) -> int:
         meta["chat_template"] = bool(policy.use_chat_template)
         meta["system_prompt"] = policy.system_prompt
         meta["output_format"] = config["protocol"].get("output_format", "plain")
+        meta["confirmation_method"] = (
+            "choice_scoring"
+            if config["protocol"].get("output_format", "plain") == "plain"
+            and hasattr(policy, "choose")
+            else "generate"
+        )
         meta["force_tag_prefix"] = bool(config["protocol"].get("force_tag_prefix", True))
         meta["policy_class"] = type(policy).__name__
         meta["load_time_s"] = round(time.perf_counter() - load_started, 3)

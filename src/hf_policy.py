@@ -96,6 +96,7 @@ class HFCausalLMPolicy:
         # exact input/output token accounting when available.
         self.last_input_tokens: int | None = None
         self.last_output_tokens: int | None = None
+        self.last_choice_scores: list[float] = []
 
     def generate(
         self,
@@ -141,3 +142,67 @@ class HFCausalLMPolicy:
         self.last_output_tokens = int(new_tokens.shape[0])
         generated = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
         return (prefix or "") + generated
+
+    def choose(
+        self,
+        prompt: str,
+        choices: list[str],
+        seed: int | None = None,
+    ) -> int:
+        """Choose the continuation with the highest mean log-probability.
+
+        The confirmation stage uses this instead of free-form generation: the
+        model only has to assign likelihood to ``ACCEPT`` / ``OBJECTION``, so
+        there is no exact-format string to parse. Returns the index of the best
+        choice in ``choices``.
+        """
+        import torch
+
+        if not choices:
+            raise ValueError("choices must be non-empty")
+
+        if seed is not None:
+            torch.manual_seed(seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(seed)
+
+        prompt_text = prompt
+        if self.use_chat_template:
+            prompt_text = render_chat_prompt(self.tokenizer, prompt, self.system_prompt)
+
+        prompt_ids = self.tokenizer(
+            prompt_text,
+            return_tensors="pt",
+            add_special_tokens=not self.use_chat_template,
+        ).input_ids.to(self.model.device)
+        prompt_len = int(prompt_ids.shape[1])
+
+        scores: list[float] = []
+        lengths: list[int] = []
+        with torch.no_grad():
+            for choice in choices:
+                choice_ids = self.tokenizer(
+                    choice,
+                    add_special_tokens=False,
+                    return_tensors="pt",
+                ).input_ids.to(self.model.device)
+                choice_len = int(choice_ids.shape[1])
+                input_ids = torch.cat([prompt_ids, choice_ids], dim=1)
+                logits = self.model(
+                    input_ids=input_ids,
+                    attention_mask=torch.ones_like(input_ids),
+                ).logits
+                choice_logits = logits[
+                    0, prompt_len - 1 : prompt_len - 1 + choice_len
+                ].float()
+                log_probs = torch.log_softmax(choice_logits, dim=-1)
+                targets = choice_ids[0]
+                positions = torch.arange(choice_len, device=log_probs.device)
+                scores.append(float(log_probs[positions, targets].mean().item()))
+                lengths.append(choice_len)
+
+        best = int(max(range(len(scores)), key=lambda index: scores[index]))
+        self.last_input_tokens = prompt_len
+        self.last_output_tokens = lengths[best]
+        self.last_choice_scores = scores
+        return best

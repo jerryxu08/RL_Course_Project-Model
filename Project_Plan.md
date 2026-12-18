@@ -188,7 +188,7 @@
 - 独立思考：1–3 句初始方法 + 关键中间结论，不要完整解；
 - 交流：短消息：吸收什么 / 质疑哪步 / 依据；
 - 计划：用 `Method:` / `Key conditions:` / `Steps:` 三个小标题；
-- 确认：只回 `ACCEPT` 或 `OBJECTION: 具体理由`；
+- 确认：短提示 + likelihood choice 在 `ACCEPT` / `OBJECTION` 间选（不解析自由文本；见 docs/protocol.md）；
 - 执行：简洁解答，最终答案放 `\boxed{...}`。
 
 旧的 XML 标签格式（`<thinking>...` 等）保留为 `output_format: tag` 诊断模式；T5 两次 tag 模式解析率 0/10，不要作为主实验默认。
@@ -560,7 +560,7 @@ R=\frac{\mathbf 1[y_A=y^\star]+\mathbf 1[y_B=y^\star]}{2}
 | ID | 卡片 | Owner | 截止 | 验收 |
 |---|---|---|---|---|
 | T4 | 协议 prompt + parser + MockPolicy + CPU 单测 | P1 | 12/19 | 测试通过；20 题能解析 |
-| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/18 | plain 模式 10 题 C4 跑通；stage-valid 率 ≥90%（thinking/message/plan 非空；confirm 为 ACCEPT/OBJECTION；answer 非空/boxed）；报告 consensus、tokens/s、峰值 VRAM、耗时、命令、错误；结果文件 + DEVLOG + TASKS |
+| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/18 | plain 模式 10 题 C4 跑通；stage-valid 率 ≥90%（thinking/message/plan 非空；confirm 用 likelihood choice 得到有效 decision；answer 非空）；单独报告 consensus 与 `\boxed{}` coverage；记录 tokens/s、峰值 VRAM、耗时、命令、错误；结果文件 + DEVLOG + TASKS |
 | T6 | Pilot 50–100 题（C2/C3/C4） | P1/P2 | 12/21 | 解析率 ≥90% 或修复计划 |
 | T7 | Gate 1 复盘 + 冻结 prompt v1 | 全体 | 12/22 | 决议记录 |
 | T8 | 三路分叉 + 验证 | P1 | 12/23 | 同一讨论记录测试通过 |

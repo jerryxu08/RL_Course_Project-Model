@@ -24,6 +24,7 @@ from .prompts import (
     STAGE_INITIAL,
     STAGE_MESSAGE,
     STAGE_PLAN,
+    confirm_choice_prompt_plain,
     confirm_prompt,
     confirm_prompt_plain,
     execute_prompt,
@@ -360,6 +361,57 @@ class ProtocolRunner:
     ) -> dict[str, dict[str, Any]]:
         roles = self.protocol["roles"]
         confirmations: dict[str, dict[str, Any]] = {}
+
+        # Plain mode + a policy with choose(): use a short binary prompt and
+        # compare the log-likelihood of ACCEPT vs OBJECTION. This avoids
+        # free-form confirmation parsing entirely. MockPolicy (and tag mode)
+        # fall back to the generation path below.
+        if self.output_format == "plain" and hasattr(self.policy, "choose"):
+            for role in roles:
+                prompt = confirm_choice_prompt_plain(
+                    role=role,
+                    problem=problem,
+                    plan=plan,
+                    own_thinking=thinking.get(role, ""),
+                )
+                seed_value = self.base_seed + self._call_index
+                self._call_index += 1
+                best = int(
+                    self.policy.choose(
+                        prompt,
+                        ["ACCEPT", "OBJECTION"],
+                        seed=seed_value,
+                    )
+                )
+                content = "ACCEPT" if best == 0 else "OBJECTION"
+                self.usage.add(
+                    STAGE_CONFIRM,
+                    prompt,
+                    content,
+                    self.counter,
+                    is_comm=True,
+                    input_tokens=getattr(self.policy, "last_input_tokens", None),
+                    output_tokens=getattr(self.policy, "last_output_tokens", None),
+                )
+                self.raw_log.append(
+                    {
+                        "stage": STAGE_CONFIRM,
+                        "role": role,
+                        "attempt": 0,
+                        "raw": content,
+                        "parsed_ok": True,
+                        "choice_scores": getattr(
+                            self.policy, "last_choice_scores", []
+                        ),
+                    }
+                )
+                confirmations[role] = {
+                    "raw": content,
+                    "decision": "accept" if best == 0 else "objection",
+                    "reason": "",
+                }
+            return confirmations
+
         prompt_builder = (
             confirm_prompt_plain if self.output_format == "plain" else confirm_prompt
         )

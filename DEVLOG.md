@@ -1,5 +1,27 @@
 # DEVLOG
 
+## 2026-12-18 — T5 rerun #3: plain mode fixes non-confirm; confirmation via likelihood choice
+
+**Finding**
+
+- Rerun #3 (job `1130454`, 2080 Ti 11GB, FP16, commit `44bbe07`, `output_format=plain`, `chat_template=true`): 10/10 no OOM; `parsed_ok 1/10`; consensus 1/10; 9 episodes 2 rounds, #10 1 round.
+- Non-confirm stages are valid: thinking 20/20, message 38/38, plan 19/19, answer 20/20 attempts. Only **confirm** fails: 70/74 attempts invalid; outputs are prompt echoes/fragments (`[STative: None]`, repeated `[round: 1]`, `(none)`), not ACCEPT/OBJECTION. Answer `\boxed{}` coverage is 7/10; the sole stage-valid episode #10 lacks a boxed answer.
+- So plain mode removed the tag problem; confirmation is the remaining blocker. The long free-form confirm prompt was too brittle for a 1.5B model; parsing exact text is the wrong interface.
+
+**Change (local, awaiting push + rerun)**
+
+- `HFCausalLMPolicy.choose(prompt, choices)`: computes the mean log-probability of `ACCEPT` vs `OBJECTION` continuations and returns the better index; records `last_choice_scores`, `last_input_tokens`, `last_output_tokens`. No free-form confirmation output or parsing.
+- `src/prompts.py`: `confirm_choice_prompt_plain` — a short prompt with plan + own initial thought and a binary question.
+- `src/environment.py`: `run_confirm` in plain mode uses `policy.choose()` when available (records choice scores in `raw_log`); mock/tag mode falls back to generation.
+- `scripts/run_smoke.py`: meta records `confirmation_method`.
+- Tests: 2 choice-confirmation tests added; parser 15/15, environment 9/9, format/prefix 5/5.
+
+**Next**
+
+- Commit/push; remote agent pulls and reruns T5 with plain labels `smoke_2026-12-18c` (command in `HANDOFF.md` §0).
+- T5 gate: stage-valid rate ≥90% (non-confirm non-empty; confirm always valid via choose); report consensus and `\boxed{}` coverage separately. Do not require boxed as a T5 gate; T6 evaluation will need an answer-extraction fallback.
+- If consensus is still 0 or messages/plans remain full solutions, next step is SFT cold start / stronger prompts, not more parser tweaks.
+
 ## 2026-12-18 — T5 rerun #3 blocked: plain-mode stage-valid 1/10; confirm format is the blocker
 
 - Slurm job `1130454` (`sist_gpu58`, 2080 Ti 11GB, FP16, commit `44bbe07`, `output_format=plain`, `chat_template=true`) completed 2026-12-18 16:36:15, 10:21 elapsed, no crash/OOM; model load 18.5s.

@@ -29,6 +29,50 @@ def _run(
     return runner.run_episode("What is 6 * 7?", problem_index=problem_index)
 
 
+class ChoiceMockPolicy(MockPolicy):
+    """Plain mock with choose(), like HFCausalLMPolicy's confirmation path."""
+
+    def __init__(self, accept: bool = True) -> None:
+        super().__init__(plain=True, accept_every_round=accept)
+        self.accept = accept
+        self.choose_calls = []
+        self.last_input_tokens = 5
+        self.last_output_tokens = 1
+        self.last_choice_scores = [0.0, 0.0]
+
+    def choose(self, prompt, choices, seed=None):
+        self.choose_calls.append((prompt, choices))
+        return 0 if self.accept else 1
+
+
+def test_plain_choice_confirmation_accept():
+    policy = ChoiceMockPolicy(accept=True)
+    cfg = load_config()
+    cfg["protocol"]["output_format"] = "plain"
+    runner = ProtocolRunner(policy, cfg=cfg)
+    result = runner.run_episode("What is 6 * 7?")
+    assert result.parsed_ok
+    assert result.consensus is True
+    assert result.rounds == 1
+    assert policy.choose_calls
+    prompt, choices = policy.choose_calls[0]
+    assert "Should you accept this plan" in prompt
+    assert choices == ["ACCEPT", "OBJECTION"]
+    assert result.confirmations[0]["A"]["decision"] == "accept"
+
+
+def test_plain_choice_confirmation_objection():
+    policy = ChoiceMockPolicy(accept=False)
+    cfg = load_config()
+    cfg["protocol"]["output_format"] = "plain"
+    runner = ProtocolRunner(policy, cfg=cfg)
+    result = runner.run_episode("What is 6 * 7?")
+    assert result.parsed_ok
+    assert result.consensus is False
+    assert result.rounds == 2
+    assert result.confirmations[0]["A"]["decision"] == "objection"
+
+
 def test_mock_episode_consensus():
     result = _run(MockPolicy(answer="42", accept_every_round=True))
     assert result.parsed_ok
@@ -116,6 +160,8 @@ def test_reward_partial_and_budget():
 
 
 TESTS = [
+    test_plain_choice_confirmation_accept,
+    test_plain_choice_confirmation_objection,
     test_mock_episode_consensus,
     test_mock_episode_timeout,
     test_plain_mock_episode_consensus,

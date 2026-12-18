@@ -42,8 +42,15 @@ separate model calls; the model writes only the stage content.
 | Independent thinking | plain text | 200 tokens | Initial method + key intermediate conclusions; not a full solution |
 | Exchange | plain text | 100 tokens | What was learned from the peer / what is doubted / evidence |
 | Plan | plain text with `Method:` / `Key conditions:` / `Steps:` headings | 150 tokens | self-contained; no final numeric answer |
-| Confirmation | exactly `ACCEPT` or `OBJECTION: one specific reason` | 30 tokens | Simultaneous; specific objection |
+| Confirmation | **likelihood choice** between `ACCEPT` and `OBJECTION` (short binary prompt; no free-form format) | — | Simultaneous; decision recorded; choice scores logged |
 | Execution | plain solution with `\boxed{...}` | 300 tokens | Uses only problem + final plan |
+
+Since T5 rerun #3, `HFCausalLMPolicy.choose()` compares the mean log-probability
+of the `ACCEPT` and `OBJECTION` continuations after a short
+`confirm_choice_prompt_plain`; `ProtocolRunner.run_confirm` uses this in plain
+mode. This removes confirmation from the instruction-following/parse burden.
+`MockPolicy` and tag mode still use the generation path (`ACCEPT` /
+`OBJECTION: reason`) for tests/legacy.
 
 Legacy **tag mode** (`output_format: tag`, diagnostic only) uses
 `<thinking>`, `<message>`, `<plan>`, `<confirm>`, `<answer>` blocks and the same
@@ -68,9 +75,11 @@ Additional rules:
 
 `src/parser.py`:
 
-- `parse_plain_stage(text, expected_tag)` is the default: it uses the reply as
-  the stage content (tolerating leftover old-style tags), requires non-empty
-  content, and validates confirmation as ACCEPT/OBJECTION.
+- `parse_plain_stage(text, expected_tag)` is the default for generated stages:
+  it uses the reply as the stage content (tolerating leftover old-style tags),
+  requires non-empty content, and validates confirmation as ACCEPT/OBJECTION.
+  (In the default HFCausalLMPolicy path, confirmation bypasses this parser via
+  `choose()`; the parser path is the mock/tag fallback.)
 - `parse_stage(text, expected_tag)` is the legacy tag parser: tags are
   case-insensitive, may span newlines, and the **last** occurrence wins.
 - `parse_confirmation` normalizes to `accept`, `objection`, or `invalid`.
@@ -136,10 +145,15 @@ timeout branch.
   (raw continuation). The second run enabled `chat_template=true` and
   `force_tag_prefix=true`: outputs started with the expected tag, but the 1.5B
   model wrote full solutions without closing tags (message/plan/confirm often
-  malformed), so parse was still 0/10. Default is now plain-text output:
+  malformed), so parse was still 0/10. Plain-text output became the default:
   `configs/protocol.yaml` has `output_format: plain`; system prompt is generic;
-  `run_smoke.py --output-format {plain,tag}` can override. `--no-chat-template`
-  / `--no-tag-prefix` are diagnostic-only switches.
+  `run_smoke.py --output-format {plain,tag}` can override. Rerun #3 with plain
+  mode made thinking/message/plan/answer valid, but free-form confirmation
+  still failed (70/74 invalid prompt echoes). `HFCausalLMPolicy.choose()` now
+  compares log-probability of ACCEPT vs OBJECTION with a short confirmation
+  prompt; `run_confirm` uses it in plain mode. `run_smoke.py` meta records
+  `confirmation_method`.
+- `--no-chat-template` / `--no-tag-prefix` are diagnostic-only switches.
 - Test it on the cloud GPU before a large run.
 - Download via `scripts/download_models.sh` / `scripts/download_data.sh`
   (HF mirror or ModelScope).
