@@ -2,7 +2,7 @@
 
 **Course:** SI252 Reinforcement Learning: Networked Model Collaboration  
 **Project:** Learning to Agree on a Plan for Collaborative Reasoning with Small Language Models  
-**Status:** 2026-12-19 — T2/T3 done; T5 **reverted to Blocked** after human review of rerun #4 (stage-valid 10/10 but truncation, missing objection reasons, stage labels, missing confirmation context, round-2 echo); repair plan in HANDOFF §0; repair step 1 instrumentation implemented, diagnostic rerun pending. C2/C3 fork and RL not started.
+**Status:** 2026-12-19 — T2/T3 done; T5 **Blocked** (reverted after human review of rerun #4); step 1 diagnostic confirmed 66/100 cap hits and choice-tokenization bias; step 2 temporary diagnostic caps (thinking 512, message 256, plan 512, execute 768) implemented; diagnostic rerun `smoke_2026-12-19b` pending. C2/C3 fork and RL not started.
 
 This is the starting point for the course project. It implements the **C4**
 protocol (independent thinking → exchange → plan → simultaneous confirmation →
@@ -13,11 +13,11 @@ reward can be tested on a CPU before a GPU is rented.
 
 If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
 first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
-[`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. **T5 is Blocked again
-after human review of rerun #4**; repair step 1 instrumentation is implemented
-and the next action is the diagnostic rerun `smoke_2026-12-19a` with the same
-config. Follow the T5 repair plan in `HANDOFF.md` §0 and do not start T6 or
-RL. See `HANDOFF.md` §0.
+[`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. **T5 is Blocked**; step 1
+diagnostic confirmed truncation and choice-tokenization bias, and step 2
+temporary diagnostic caps are implemented. The next action is the diagnostic
+rerun `smoke_2026-12-19b`. Follow the T5 repair plan in `HANDOFF.md` §0 and
+do not start T6 or RL. See `HANDOFF.md` §0.
 
 ## Quick start (CPU, no model)
 

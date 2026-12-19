@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-19 17:40 (Asia/Shanghai)  
+**As of:** 2026-12-19 18:25 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,15 +8,24 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 remains **Blocked**. Repair step 1
-> (instrumentation; no behavior changes) is committed: finish_reason, cap-hit,
-> token and choice-tokenization diagnostics are now recorded. **Next action is
-> the diagnostic T5 rerun with the same config** (label `smoke_2026-12-19a`),
-> to measure truncation and choice tokenization before changing caps/prompts.
-> Do not start T6 or RL.
+> **If you read only one thing:** T5 remains **Blocked**. Diagnostic run
+> 2026-12-19a confirmed truncation (66/100 generated calls hit caps) and choice
+> tokenization bias (`ACCEPT` 1 token vs `OBJECTION` 3 tokens; 40/40
+> OBJECTION). Step 2 temporary diagnostic caps are committed (thinking 512,
+> message 256, plan 512, execute 768). **Next action: pull and rerun T5 with
+> these caps as `smoke_2026-12-19b`**; inspect cap hits. Do not start T6 or RL;
+> the choice comparator is not yet validated (step 4).
 
 ## 0. CURRENT (2026-12-19) — T5 reverted to Blocked; repair plan
 
+- **Diagnostic run 2026-12-19a** (job `1135989`, 2080 Ti 11GB, commit
+  `452530b`): 10/10 no OOM; **66/100 generated stage calls hit their caps**
+  (thinking 12/20, message 30/40, plan 18/20, execute 6/20); every cap hit has
+  `finish_reason=length`; the old caps were thinking 200, message 100, plan 150,
+  execute 300. Choice diagnostics: 40/40 OBJECTION; tokenization is unequal
+  (`ACCEPT` 1 token vs `OBJECTION` 3 tokens), so the per-token mean comparator
+  is likely biased (summed log-prob would favor ACCEPT). See
+  `results/summary/t5_smoke_2026-12-19a.md`. T5 remains Blocked.
 - Latest result (rerun #4): job `1130592`, 2080 Ti 11GB, FP16, commit
   `32b6c0d`, `output_format=plain`, `confirmation_method=choice_scoring`,
   `chat_template=true`. 10/10 stage-valid (non-empty), 0/10 consensus; all 40
@@ -72,7 +81,7 @@ is not available to you; the state you need is distilled here and in
    fill the summary + DEVLOG + TASKS. T5 stays Blocked until the revised rubric
    is met.
 
-### Step 1 status (implemented 2026-12-19; no behavior change)
+### Step 1 status (completed 2026-12-19; instrumentation, no behavior change)
 
 - `HFCausalLMPolicy.generate()` now records `last_finish_reason` (derived
   `stop` / `length` / `other`), `last_hit_max_tokens`, `last_max_new_tokens`
@@ -91,7 +100,7 @@ is not available to you; the state you need is distilled here and in
 - CPU tests: parser 15/15, environment 9/9, hf format 6/6, new diagnostics
   tests 3/3; mock episode passes.
 - No prompt, token-cap, parser or decoding changes. T5 remains Blocked.
-- **Next action: diagnostic T5 rerun with the same config** (this only
+- **Used by the diagnostic T5 rerun 2026-12-19a** (same config; it only
   instruments; it does not fix behavior):
 
   ```bash
@@ -108,8 +117,31 @@ is not available to you; the state you need is distilled here and in
   `mean_accept` / `mean_objection`). The old 2026-12-18c JSON has only the old
   choice scores: 40 calls, all OBJECTION, mean ACCEPT -15.868 / OBJECTION
   -9.608, gap -6.260; tokenization was not recorded then.
-- Do not change caps/prompts yet. Do not start T6 or RL until the repaired T5
-  content rubric passes.
+### Step 2 status (implemented 2026-12-19; temporary diagnostic caps)
+
+- Updated `configs/protocol.yaml` and `src/config.py`: thinking 512, message
+  256, plan 512, execute 768; confirm stays 30 (the plain choice path does not
+  generate confirmation text). No prompt/parser/comparator changes.
+- Next: diagnostic T5 rerun with these caps, label `smoke_2026-12-19b`:
+
+  ```bash
+  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
+    --dtype float16 --num-problems 10 --max-level 2 \
+    --output results/raw/smoke_2026-12-19b.json \
+    --summary results/summary/t5_smoke_2026-12-19b.json \
+    --run-label smoke_2026-12-19b
+  ```
+
+  Inspect `cap_hits_total` / `cap_hits_by_stage` and
+  `finish_reason_by_stage`. If high caps still hit, raise again; if zero cap
+  hits, calibrate downward before proceeding to repair step 3 (prompt cleanup).
+- Step 2 does not fix choice scoring: diagnostic 2026-12-19a confirmed unequal
+  tokenization (`ACCEPT` 1 token vs `OBJECTION` 3 tokens, all 40 OBJECTION).
+  Choice comparator validation/fix belongs to step 4 and is still pending.
+- `communication_budget` 400 and `total_token_budget` 3000 are unchanged; T5
+  does not gate cost, and budgets will be calibrated after the pilot.
+- T5 remains Blocked; do not start T6 or RL until the revised content rubric
+  passes.
 
 ## 0a. Previous update (2026-12-18 16:30) — rerun #2: plain-text switch
 
@@ -207,7 +239,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked (reverted 2026-12-19): rerun #4 stage-valid 10/10 but content incomplete/truncated, no objection reasons, stage-label leakage, missing confirmation context, round-2 echo; repair step 1 instrumentation implemented; diagnostic rerun pending** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked (reverted 2026-12-19): rerun #4 stage-valid 10/10 but content incomplete/truncated, no objection reasons, stage-label leakage, missing confirmation context, round-2 echo; step 1 diagnostic confirmed 66/100 cap hits and choice-tokenization bias; step 2 temporary caps implemented; diagnostic rerun `smoke_2026-12-19b` pending** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -233,15 +265,18 @@ Blackwell node is currently down.
 - T2/T3 are Done (cluster access, model/download, data dedup; see `DEVLOG.md`).
 - T5 real-model runs exist: `results/summary/t5_smoke_2026-12-17.json`
   (blocked, parse 0/10), `results/summary/t5_smoke_2026-12-18.json`
-  (rerun #2, parse 0/10, tags not closed), and
+  (rerun #2, parse 0/10, tags not closed),
   `results/summary/t5_smoke_2026-12-18b.json` (rerun #3, plain mode,
-  stage-valid 1/10, confirm fails), and
+  stage-valid 1/10, confirm fails),
   `results/summary/t5_smoke_2026-12-18c.json` (rerun #4, likelihood choice,
-  stage-valid 10/10, consensus 0/10); raw logs are in `results/raw/` on the
+  stage-valid 10/10, consensus 0/10), and
+  `results/summary/t5_smoke_2026-12-19a.json` (diagnostic, 66/100 cap hits,
+  choice tokenization 1 vs 3 tokens); raw logs are in `results/raw/` on the
   cluster.
 - **Not yet verified:** complete, meaningful C4 flow after the T5 repair
-  (truncation-free content, objection reasons, clean prompts), C2/C3 fork,
-  Math-Verify evaluation, 7B baseline, SFT/RL.
+  (truncation-free content, objection reasons, clean prompts), calibrated caps,
+  validated choice comparator, C2/C3 fork, Math-Verify evaluation, 7B baseline,
+  SFT/RL.
 - `src/hf_policy.py` (`HFCausalLMPolicy`) uses the chat template; the
   2026-12-18 rerun confirmed `chat_template=true`, but XML tags still failed.
   The new plain mode avoids tags.

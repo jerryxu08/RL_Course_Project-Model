@@ -52,9 +52,10 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 
 ## Current remote task
 
-**T5 is Blocked (reverted 2026-12-19).** Repair step 1 instrumentation is
-implemented (no behavior changes). Next: pull, run the diagnostic T5 rerun
-`smoke_2026-12-19a` with the same config, and inspect cap-hit/finish-reason/
-choice-tokenization summaries; then continue the repair plan in `HANDOFF.md`
-§0. Do not change caps/prompts until the diagnostic data is recorded. Do not
+**T5 is Blocked (reverted 2026-12-19).** Step 1 diagnostic confirmed truncation
+(66/100 generated calls hit caps) and choice tokenization bias (`ACCEPT` 1
+token vs `OBJECTION` 3 tokens). Step 2 temporary diagnostic caps are
+implemented: thinking 512, message 256, plan 512, execute 768. Next: pull and
+run the diagnostic T5 rerun `smoke_2026-12-19b` with these caps; inspect cap
+hits, then calibrate and continue the repair plan in `HANDOFF.md` §0. Do not
 start T6 or RL. Correctness, consensus and cooperation gain are not T5 gates.

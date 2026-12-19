@@ -1,5 +1,12 @@
 # DEVLOG
 
+## 2026-12-19 — T5 repair step 2: temporary diagnostic caps raised
+
+- Step-1 diagnostic (`smoke_2026-12-19a`, job `1135989`) confirmed truncation: 66/100 generated stage calls hit caps (thinking 12/20, message 30/40, plan 18/20, execute 6/20); all cap hits had `finish_reason=length`. Choice diagnostics: 40/40 OBJECTION, `ACCEPT` = 1 token vs `OBJECTION` = 3 tokens; per-token mean comparator is likely biased (step 4).
+- Step 2 change: temporary diagnostic caps in `configs/protocol.yaml` and `src/config.py`: thinking 200→512, message 100→256, plan 150→512, execute 300→768; confirm remains 30 (not used by plain choice path). No prompt/parser/comparator changes.
+- CPU tests updated for the new thinking cap and pass: parser 15/15, environment 9/9, hf format 6/6, diagnostics 3/3; mock episode passes. No prompt/parser/comparator changes.
+- Next: remote pull, then rerun T5 with the same prompts but these caps, label `smoke_2026-12-19b`; inspect `cap_hits_total` / `cap_hits_by_stage` / `finish_reason_by_stage`. If still cap hits, raise again; if zero, calibrate downward, then proceed to step 3 (prompt cleanup). T5 remains Blocked; T6/RL wait.
+
 ## 2026-12-19 — T5 diagnostic rerun completed: truncation + choice tokenization bias confirmed
 
 - Slurm job `1135989` (`sist_gpu67`, 2080 Ti 11GB, FP16, commit `452530b`, instrumentation only, label `smoke_2026-12-19a`) completed 2026-12-19 17:50:21, 9:42 elapsed, no crash/OOM.

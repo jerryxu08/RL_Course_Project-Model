@@ -5,12 +5,15 @@
 protocol:
   roles: [A, B]
   max_rounds: 2
+  # T5 repair step 2 (2026-12-19): temporary diagnostic caps to eliminate
+  # truncation. Calibrate after the next diagnostic rerun; confirm is not used
+  # by the plain-mode likelihood-choice path.
   max_tokens:
-    thinking: 200
-    message: 100
-    plan: 150
+    thinking: 512
+    message: 256
+    plan: 512
     confirm: 30
-    execute: 300
+    execute: 768
   # C_comm = generated tokens of messages + plans + confirmations.
   # Re-reading counts toward total compute, not C_comm (documented choice).
   communication_budget: 400
