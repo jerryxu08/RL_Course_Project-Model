@@ -23,6 +23,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "message": 512,
             "plan": 768,
             "confirm": 30,
+            "confirm_reason": 128,
             "execute": 768,
         },
         "communication_budget": 400,

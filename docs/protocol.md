@@ -42,7 +42,8 @@ separate model calls; the model writes only the stage content.
 | Independent thinking | plain text | 512 tokens | Initial method + key intermediate conclusions; not a full solution |
 | Exchange | plain text | 256 tokens | What was learned from the peer / what is doubted / evidence |
 | Plan | plain text with `Method:` / `Key conditions:` / `Steps:` headings | 512 tokens | self-contained; no final numeric answer |
-| Confirmation | **likelihood choice** between `ACCEPT` and `OBJECTION` (short binary prompt; no free-form format) | — | Simultaneous; decision recorded; choice scores logged |
+| Confirmation | full-context likelihood choice between equal-token letters `Y` (accept) and `N` (object) | — | Simultaneous decisions; if OBJECTION, a separate specific reason is generated |
+| Objection reason | plain text | 128 tokens | Generated only after an OBJECTION; fed into round 2 |
 | Execution | plain solution with `\boxed{...}` | 768 tokens | Uses only problem + final plan |
 
 The 2026-12-19a diagnostic showed 66/100 generated stage calls hit the old caps
@@ -50,16 +51,26 @@ The 2026-12-19a diagnostic showed 66/100 generated stage calls hit the old caps
 this to 22/100 (19b) then 11/100 (19c) while peak VRAM rose from 8.72 to
 10.49 GiB, and every stage still hit once. Cap escalation is therefore
 stopped; these limits are the safe 19b working caps, not a zero-hit target.
-The remaining cap hits are mostly round-2 prompt echo. The comparator is still
-based on per-token mean log-prob with `ACCEPT` = 1 token vs `OBJECTION` = 3
-tokens; it must be replaced/validated with equal-token candidates (step 4).
+The remaining cap hits are mostly round-2 prompt echo.
 
-Since T5 rerun #3, `HFCausalLMPolicy.choose()` compares the mean log-probability
-of the `ACCEPT` and `OBJECTION` continuations after a short
-`confirm_choice_prompt_plain`; `ProtocolRunner.run_confirm` uses this in plain
-mode. This removes confirmation from the instruction-following/parse burden.
-`MockPolicy` and tag mode still use the generation path (`ACCEPT` /
-`OBJECTION: reason`) for tests/legacy.
+**Semantic repair (2026-12-19 late, steps 4/3/5):**
+
+- Plain prompts contain no `[STAGE]`, `[ROLE]`, `[ROUND]`, `[PREVIOUS_ROUNDS]`
+  or other control markers; `MockPolicy` receives call context out-of-band.
+- Confirmation sees the full protocol context (both initial thoughts, both
+  messages, current plan, previous feedback) and the comparator uses
+  equal-token, one-letter candidates `Y` (accept) / `N` (object) after
+  `HFCausalLMPolicy.choose()`. This replaces the biased `ACCEPT` 1-token vs
+  `OBJECTION` 3-token mean-log-prob comparison.
+- If a role objects, `ProtocolRunner.run_confirm` generates a separate
+  plain-text objection reason (stage `CONFIRM_REASON`, cap 128) after both
+  decisions are collected. The reason is included in the next round's
+  previous-plan feedback.
+- History is natural language and reduced to the previous plan plus the
+  decisions/reasons; the current round's messages are passed separately. Old
+  transcript copies and marker labels are not re-injected.
+- `MockPolicy` and tag mode still have the generation fallback (`ACCEPT` /
+  `OBJECTION: reason`) for tests/legacy.
 
 Legacy **tag mode** (`output_format: tag`, diagnostic only) uses
 `<thinking>`, `<message>`, `<plan>`, `<confirm>`, `<answer>` blocks and the same
@@ -87,8 +98,10 @@ Additional rules:
 - `parse_plain_stage(text, expected_tag)` is the default for generated stages:
   it uses the reply as the stage content (tolerating leftover old-style tags),
   requires non-empty content, and validates confirmation as ACCEPT/OBJECTION.
-  (In the default HFCausalLMPolicy path, confirmation bypasses this parser via
-  `choose()`; the parser path is the mock/tag fallback.)
+  It also has a `confirm_reason` field for the reason generated after an
+  OBJECTION. (In the default HFCausalLMPolicy path, the decision itself
+  bypasses this parser via `choose()`; the parser path is the mock/tag
+  fallback.)
 - `parse_stage(text, expected_tag)` is the legacy tag parser: tags are
   case-insensitive, may span newlines, and the **last** occurrence wins.
 - `parse_confirmation` normalizes to `accept`, `objection`, or `invalid`.
@@ -98,9 +111,9 @@ Additional rules:
 
 ## 5. Token and cost accounting
 
-- `C_comm` = **generated** tokens of messages + plans + confirmations.
-  Private thinking and execution are not communication. Re-reading peer
-  content is part of total compute, not `C_comm`.
+- `C_comm` = **generated** tokens of messages + plans + confirmations +
+  objection reasons. Private thinking and execution are not communication.
+  Re-reading peer content is part of total compute, not `C_comm`.
 - Total tokens = input + output tokens across every model call (thinking,
   exchange, plans, confirmations, execution), including retries.
 - Initial config: `B_comm = 400`, `lambda_comm = 0.1`,
@@ -138,9 +151,10 @@ Same problem, same A/B, same discussion record up to a plan version:
 
 `src/mock_policy.py` emits stage-appropriate content. `plain=True` emits the
 plain-text protocol; the default `plain=False` keeps legacy tagged outputs for
-tests. It reads the `[STAGE: ...]`, `[ROLE: ...]`, and `[ROUND: ...]` markers.
-It is **not** a math solver; it exists to test the protocol, parser, token
-accounting and reward on a CPU. `accept_every_round=False` exercises the
+tests. `ProtocolRunner` supplies stage/role/round out-of-band via
+`set_call_context`; marker parsing remains only as a legacy fallback for tag
+prompts. It is **not** a math solver; it exists to test the protocol, parser,
+token accounting and reward on a CPU. `accept_every_round=False` exercises the
 timeout branch.
 
 ## 8. Real policy / next steps
@@ -158,10 +172,12 @@ timeout branch.
   `configs/protocol.yaml` has `output_format: plain`; system prompt is generic;
   `run_smoke.py --output-format {plain,tag}` can override. Rerun #3 with plain
   mode made thinking/message/plan/answer valid, but free-form confirmation
-  still failed (70/74 invalid prompt echoes). `HFCausalLMPolicy.choose()` now
-  compares log-probability of ACCEPT vs OBJECTION with a short confirmation
-  prompt; `run_confirm` uses it in plain mode. `run_smoke.py` meta records
-  `confirmation_method`.
+  still failed (70/74 invalid prompt echoes). The comparator previously compared
+  per-token mean log-prob for `ACCEPT` (1 token) vs `OBJECTION` (3 tokens),
+  which was biased. The current plain path uses `HFCausalLMPolicy.choose()`
+  with equal-token one-letter labels `Y`/`N` and the full protocol context;
+  an OBJECTION triggers a separate reason generation (stage `CONFIRM_REASON`).
+  `run_smoke.py` meta records `confirmation_method`.
 - `--no-chat-template` / `--no-tag-prefix` are diagnostic-only switches.
 - Test it on the cloud GPU before a large run.
 - Download via `scripts/download_models.sh` / `scripts/download_data.sh`

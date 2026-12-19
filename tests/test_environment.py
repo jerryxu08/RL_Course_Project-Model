@@ -40,8 +40,8 @@ class ChoiceMockPolicy(MockPolicy):
         self.last_output_tokens = 1
         self.last_choice_scores = [0.0, 0.0]
         self.last_choice_token_counts = [1, 1]
-        self.last_choice_token_ids = [[10], [20]]
-        self.last_choice_tokens = [["ACC"], ["OBJ"]]
+        self.last_choice_token_ids = [[1], [2]]
+        self.last_choice_tokens = [["Y"], ["N"]]
 
     def choose(self, prompt, choices, seed=None):
         self.choose_calls.append((prompt, choices))
@@ -60,15 +60,21 @@ def test_plain_choice_confirmation_accept():
     assert policy.choose_calls
     prompt, choices = policy.choose_calls[0]
     assert "Should you accept this plan" in prompt
-    assert choices == ["ACCEPT", "OBJECTION"]
+    assert "Other model's initial thought:" in prompt
+    assert "Current messages:" in prompt
+    assert choices == ["Y", "N"]
     assert result.confirmations[0]["A"]["decision"] == "accept"
     choice_entries = [
         entry for entry in result.raw_log if entry.get("method") == "choice_scoring"
     ]
     assert choice_entries
     assert choice_entries[0]["choice_scores"] == [0.0, 0.0]
+    assert choice_entries[0]["choice_labels"] == ["Y", "N"]
+    assert choice_entries[0]["chosen_label"] == "Y"
     assert choice_entries[0]["choice_token_counts"] == [1, 1]
-    assert choice_entries[0]["choice_tokens"] == [["ACC"], ["OBJ"]]
+    assert choice_entries[0]["choice_tokenization_equal"] is True
+    assert choice_entries[0]["choice_tokens"] == [["Y"], ["N"]]
+    assert not [entry for entry in result.raw_log if entry["stage"] == "CONFIRM_REASON"]
 
 
 def test_plain_choice_confirmation_objection():
@@ -80,7 +86,16 @@ def test_plain_choice_confirmation_objection():
     assert result.parsed_ok
     assert result.consensus is False
     assert result.rounds == 2
-    assert result.confirmations[0]["A"]["decision"] == "objection"
+    for decision_round in result.confirmations:
+        for role in ("A", "B"):
+            assert decision_round[role]["decision"] == "objection"
+            assert decision_round[role]["reason"]
+    reason_entries = [
+        entry for entry in result.raw_log if entry["stage"] == "CONFIRM_REASON"
+    ]
+    assert len(reason_entries) == 4  # 2 objecting roles x 2 rounds
+    assert all(entry["parsed_ok"] for entry in reason_entries)
+    assert policy.choose_calls[0][1] == ["Y", "N"]
 
 
 def test_mock_episode_consensus():

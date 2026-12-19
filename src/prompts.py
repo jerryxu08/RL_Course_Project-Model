@@ -12,8 +12,9 @@ Visibility (following the proposal):
   they submit accept/objection simultaneously.
 - Execution: the executor sees only the problem and the final plan.
 
-The [STAGE: ...] and [ROLE: ...] markers are also used by MockPolicy to emit
-stage-appropriate canned outputs on a CPU.
+The legacy tag prompts contain [STAGE: ...] / [ROLE: ...] markers. The default
+plain prompts do not expose such control labels to the model; MockPolicy gets
+stage/role/round out-of-band from ProtocolRunner.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ STAGE_INITIAL = "INITIAL_THINKING"
 STAGE_MESSAGE = "MESSAGE"
 STAGE_PLAN = "PLAN"
 STAGE_CONFIRM = "CONFIRM"
+STAGE_CONFIRM_REASON = "CONFIRM_REASON"
 STAGE_EXECUTE = "EXECUTE"
 
 
@@ -209,14 +211,16 @@ def format_reminder(expected_tag: str) -> str:
 
 
 def initial_prompt_plain(role: str, problem: str) -> str:
-    return f"""[STAGE: {STAGE_INITIAL}]
-[ROLE: {role}]
-[PROBLEM]
+    return f"""You are Model {role} in a two-model math collaboration.
+
+Problem:
 {problem}
 
-You are one of two small models working on this math problem. This is your independent thinking turn; the other model cannot see it yet.
-In 2-3 sentences, state your initial method and the key intermediate conclusions. Do not compute the final numeric answer and do not write a full solution. Keep it under 60 words.
-Write plain text only; do not use XML tags or markdown fences.
+This is your independent thinking turn. The other model cannot see your response yet.
+
+Write two or three sentences stating your initial method and the key intermediate conclusions. Do not write a complete solution or compute the final numeric answer. Keep it under 60 words.
+
+Reply with plain text only. Do not add headings, stage labels, round labels, or tags.
 """
 
 
@@ -228,23 +232,20 @@ def message_prompt_plain(
     previous_context: str,
     round_no: int,
 ) -> str:
-    previous = previous_context.strip() or "(none; this is the first round)"
-    return f"""[STAGE: {STAGE_MESSAGE}]
-[ROLE: {role}]
-[ROUND: {round_no}]
-[PROBLEM]
+    previous = previous_context.strip()
+    prior = f"{previous}\n\n" if previous else ""
+    return f"""You are Model {role} in a two-model math collaboration.
+
+Problem:
 {problem}
 
-[YOUR_INITIAL_THOUGHT]
+Your initial thought:
 {own_thinking}
 
-[PEER_INITIAL_THOUGHT]
+Other model's initial thought:
 {peer_thinking}
 
-[PREVIOUS_ROUNDS]
-{previous}
-
-You have now seen the other model's initial thought. Write one short message (under 50 words) to the other model: say what you learned from their thought, name one step you doubt or want checked, and give your evidence. Do not solve the problem. Write plain text only; do not use XML tags.
+{prior}Write one short message to the other model, under 50 words. State what you learned from their thought, name one step you doubt or want checked, and give your evidence. Do not write a full solution. Reply with plain text only; do not add headings, stage labels, round labels, or tags.
 """
 
 
@@ -257,31 +258,28 @@ def plan_prompt_plain(
     previous_context: str,
     round_no: int,
 ) -> str:
-    previous = previous_context.strip() or "(none; this is the first plan)"
+    previous = previous_context.strip()
+    prior = f"{previous}\n\n" if previous else ""
     messages = messages_text.strip() or "(no messages yet)"
-    return f"""[STAGE: {STAGE_PLAN}]
-[ROLE: {writer_role}]
-[ROUND: {round_no}]
-[PROBLEM]
+    return f"""You are Model {writer_role}, the plan writer in a two-model math collaboration.
+
+Problem:
 {problem}
 
-[INITIAL_THOUGHT_A]
+Model A's initial thought:
 {thinking_a}
 
-[INITIAL_THOUGHT_B]
+Model B's initial thought:
 {thinking_b}
 
-[MESSAGES]
+Current messages:
 {messages}
 
-[PREVIOUS_ROUNDS]
-{previous}
-
-You are the plan writer. Write one self-contained plan that both models can execute. Use exactly these three headings:
+{prior}Write one self-contained plan that both models can execute. Use exactly these three section headings:
 Method: ...
 Key conditions: ...
 Steps: ...
-Do not give the final numeric answer. The executor will see only the problem and this plan. Keep it under 120 words. Write plain text only; do not use XML tags.
+Do not give the final numeric answer. The executor will see only the problem and this plan. Keep it under 120 words. Reply with plain text only; do not add stage labels, round labels, or tags.
 """
 
 
@@ -295,34 +293,31 @@ def confirm_prompt_plain(
     previous_context: str,
     round_no: int,
 ) -> str:
-    previous = previous_context.strip() or "(none)"
+    previous = previous_context.strip()
+    prior = f"{previous}\n\n" if previous else ""
     messages = messages_text.strip() or "(no messages yet)"
-    return f"""[STAGE: {STAGE_CONFIRM}]
-[ROLE: {role}]
-[ROUND: {round_no}]
-[PROBLEM]
+    return f"""You are Model {role} in a two-model math collaboration.
+
+Problem:
 {problem}
 
-[PLAN_TO_CONFIRM]
+Plan to confirm:
 {plan}
 
-[YOUR_INITIAL_THOUGHT]
+Your initial thought:
 {own_thinking}
 
-[PEER_INITIAL_THOUGHT]
+Other model's initial thought:
 {peer_thinking}
 
-[MESSAGES]
+Current messages:
 {messages}
 
-[PREVIOUS_ROUNDS]
-{previous}
-
-Decide whether you accept this plan. Reply with exactly one line:
+{prior}Decide whether you accept this plan. If you accept, reply exactly:
 ACCEPT
-or
+If you object, reply exactly:
 OBJECTION: one specific reason
-Do not write anything else. Do not solve the problem. Write plain text only; do not use XML tags.
+Do not write anything else. Do not solve the problem. Reply with plain text only; do not add stage labels, round labels, or tags.
 """
 
 
@@ -331,33 +326,81 @@ def confirm_choice_prompt_plain(
     problem: str,
     plan: str,
     own_thinking: str,
+    peer_thinking: str,
+    messages_text: str,
+    previous_context: str,
+    round_no: int,
 ) -> str:
-    """Short prompt for likelihood-based confirmation (no free-form output)."""
-    return f"""[STAGE: {STAGE_CONFIRM}]
-[ROLE: {role}]
-[PROBLEM]
+    """Full-context prompt for the two one-letter confirmation choices."""
+    previous = previous_context.strip()
+    prior = f"{previous}\n\n" if previous else ""
+    messages = messages_text.strip() or "(no messages yet)"
+    return f"""You are Model {role} in a two-model math collaboration.
+
+Problem:
 {problem}
 
-[PLAN_TO_CONFIRM]
+Plan to confirm:
 {plan}
 
-[YOUR_INITIAL_THOUGHT]
+Your initial thought:
 {own_thinking}
 
-Should you accept this plan? Answer with exactly one word: ACCEPT if you accept it, or OBJECTION if you object.
+Other model's initial thought:
+{peer_thinking}
+
+Current messages:
+{messages}
+
+{prior}Should you accept this plan? If you accept it, reply Y. If you object, reply N. Reply with one letter only.
+"""
+
+
+def confirm_reason_prompt_plain(
+    role: str,
+    problem: str,
+    plan: str,
+    own_thinking: str,
+    peer_thinking: str,
+    messages_text: str,
+    previous_context: str,
+    round_no: int,
+) -> str:
+    """Prompt used only after a role chose to object to the plan."""
+    previous = previous_context.strip()
+    prior = f"{previous}\n\n" if previous else ""
+    messages = messages_text.strip() or "(no messages yet)"
+    return f"""You are Model {role} in a two-model math collaboration.
+
+Problem:
+{problem}
+
+Plan you objected to:
+{plan}
+
+Your initial thought:
+{own_thinking}
+
+Other model's initial thought:
+{peer_thinking}
+
+Current messages:
+{messages}
+
+{prior}You decided to object to this plan. In two or three sentences, under 60 words, state one specific reason: which step, condition, or assumption is wrong, missing, or inconsistent? Do not solve the problem or repeat the whole plan. Reply with plain text only; do not add stage labels, round labels, or tags.
 """
 
 
 def execute_prompt_plain(problem: str, plan: str) -> str:
-    return f"""[STAGE: {STAGE_EXECUTE}]
-[ROLE: EXECUTOR]
-[PROBLEM]
+    return f"""You are the executor in a two-model math collaboration. You do not see the models' initial thoughts or messages.
+
+Problem:
 {problem}
 
-[PLAN]
+Plan:
 {plan}
 
-You are the executor. You do not see the other models' thoughts or messages. Use the problem and the plan to solve it. Keep the solution concise and put the final answer in {BOXED}. Write plain text only; do not use XML tags.
+Use the problem and this plan to solve it. Keep the solution concise and put the final answer in {BOXED}. Reply with plain text only; do not add stage labels, round labels, or tags.
 """
 
 
@@ -365,15 +408,20 @@ def format_reminder_plain(expected_tag: str) -> str:
     if expected_tag == "confirm":
         return (
             "Your previous reply was not a valid decision. Reply with exactly "
-            "one line: ACCEPT or OBJECTION: one specific reason. Write plain "
-            "text only; no XML tags."
+            "ACCEPT, or OBJECTION: one specific reason. Do not add labels or tags."
+        )
+    if expected_tag == "confirm_reason":
+        return (
+            "Your previous reply was empty. State one specific reason for "
+            "objecting to the plan in one or two sentences. Reply with plain "
+            "text only; do not add labels or tags."
         )
     if expected_tag == "answer":
         return (
             "Your previous reply was empty or did not answer. Use the plan and "
-            f"put the final answer in {BOXED}. Write plain text only; no XML tags."
+            f"put the final answer in {BOXED}. Reply with plain text only; do not add labels or tags."
         )
     return (
-        "Your previous reply was empty or did not follow the stage instruction. "
-        "Reply in plain text only; do not use XML tags, and do not write a full solution."
+        "Your previous reply was empty or did not follow the instruction. "
+        "Reply in plain text only; do not write a full solution and do not add labels or tags."
     )

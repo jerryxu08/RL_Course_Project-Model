@@ -5,15 +5,17 @@
 protocol:
   roles: [A, B]
   max_rounds: 2
-  # T5 repair step 2 (2026-12-19): temporary diagnostic caps to eliminate
-  # truncation. Run 2026-12-19b still had 22/100 cap hits (thinking 1,
-  # message 15, plan 6; execute 0), so raise again for the next calibration
-  # run. Confirm is not used by the plain-mode likelihood-choice path.
+  # T5 safe caps after step-2 calibration stopped (2026-12-19): keep the 19b
+  # values. The 19c higher caps (768/512/768/768) reached 10.49 GiB VRAM and
+  # still hit every stage once; do not re-adopt them. Confirm is not used by
+  # the plain-mode likelihood-choice path; confirm_reason is generated only
+  # after an OBJECTION decision.
   max_tokens:
-    thinking: 768
-    message: 512
-    plan: 768
+    thinking: 512
+    message: 256
+    plan: 512
     confirm: 30
+    confirm_reason: 128
     execute: 768
   # C_comm = generated tokens of messages + plans + confirmations.
   # Re-reading counts toward total compute, not C_comm (documented choice).

@@ -20,6 +20,7 @@ from .config import load_config
 from .parser import parse_confirmation, parse_plain_stage, parse_stage
 from .prompts import (
     STAGE_CONFIRM,
+    STAGE_CONFIRM_REASON,
     STAGE_EXECUTE,
     STAGE_INITIAL,
     STAGE_MESSAGE,
@@ -27,6 +28,7 @@ from .prompts import (
     confirm_choice_prompt_plain,
     confirm_prompt,
     confirm_prompt_plain,
+    confirm_reason_prompt_plain,
     execute_prompt,
     execute_prompt_plain,
     format_reminder,
@@ -164,6 +166,7 @@ class ProtocolRunner:
         role: str,
         expected_tag: str,
         max_tokens: int,
+        round_no: int = 0,
     ) -> str:
         text = ""
         for attempt in range(self.parse_retries + 1):
@@ -180,6 +183,9 @@ class ProtocolRunner:
                 if self.output_format == "tag" and self.force_tag_prefix
                 else None
             )
+            set_context = getattr(policy, "set_call_context", None)
+            if callable(set_context):
+                set_context(stage=stage, role=role, round_no=round_no)
             text = policy.generate(
                 attempt_prompt,
                 max_tokens=max_tokens,
@@ -193,7 +199,8 @@ class ProtocolRunner:
                 attempt_prompt,
                 text,
                 self.counter,
-                is_comm=stage in {STAGE_MESSAGE, STAGE_PLAN, STAGE_CONFIRM},
+                is_comm=stage
+                in {STAGE_MESSAGE, STAGE_PLAN, STAGE_CONFIRM, STAGE_CONFIRM_REASON},
                 input_tokens=reported_input_tokens,
                 output_tokens=reported_output_tokens,
             )
@@ -244,39 +251,42 @@ class ProtocolRunner:
         return role
 
     @staticmethod
-    def _format_messages(messages: list[dict[str, str]]) -> str:
-        parts = []
-        for index, message in enumerate(messages):
-            parts.append(
-                f"Round {index + 1}:\n"
-                f"A: {message.get('A', '')}\n"
-                f"B: {message.get('B', '')}"
-            )
-        return "\n\n".join(parts)
+    def _format_messages(message_round: dict[str, str]) -> str:
+        """Render only the current round's messages in natural language."""
+        return (
+            f"Model A wrote:\n{message_round.get('A', '')}\n\n"
+            f"Model B wrote:\n{message_round.get('B', '')}"
+        )
 
     @staticmethod
     def _format_previous(
-        messages: list[dict[str, str]],
         plans: list[str],
         confirmations: list[dict[str, Any]],
     ) -> str:
-        parts: list[str] = []
-        for index, message in enumerate(messages):
-            parts.append(
-                f"Round {index + 1} messages:\n"
-                f"A: {message.get('A', '')}\n"
-                f"B: {message.get('B', '')}"
-            )
-        for index, plan in enumerate(plans):
-            parts.append(f"Plan v{index + 1}:\n{plan}")
-        for index, confirmation in enumerate(confirmations):
-            a = confirmation.get("A", {})
-            b = confirmation.get("B", {})
-            parts.append(
-                f"Round {index + 1} confirmations:\n"
-                f"A: {a.get('decision', '')}: {a.get('reason', '')}\n"
-                f"B: {b.get('decision', '')}: {b.get('reason', '')}"
-            )
+        """Render the last plan and its feedback; omit old transcript copies."""
+        if not plans:
+            return ""
+        parts = [
+            "The previous plan was not accepted by both models.",
+            f"Previous plan:\n{plans[-1]}",
+        ]
+        if confirmations:
+            feedback: list[str] = []
+            confirmation = confirmations[-1]
+            for role in ("A", "B"):
+                item = confirmation.get(role, {})
+                decision = item.get("decision")
+                reason = (item.get("reason") or "").strip()
+                if decision == "accept":
+                    feedback.append(f"Model {role} accepted the previous plan.")
+                elif decision == "objection":
+                    feedback.append(
+                        f"Model {role} objected to the previous plan: "
+                        f"{reason or 'no reason was recorded'}"
+                    )
+                else:
+                    feedback.append(f"Model {role} did not give a valid decision.")
+            parts.append("Feedback on the previous plan:\n" + "\n".join(feedback))
         return "\n\n".join(parts)
 
     @staticmethod
@@ -334,6 +344,7 @@ class ProtocolRunner:
                 role,
                 "message",
                 int(self.max_tokens["message"]),
+                round_no=round_no,
             )
         return messages
 
@@ -364,6 +375,7 @@ class ProtocolRunner:
             writer,
             "plan",
             int(self.max_tokens["plan"]),
+            round_no=round_no,
         )
 
     def run_confirm(
@@ -378,27 +390,29 @@ class ProtocolRunner:
         roles = self.protocol["roles"]
         confirmations: dict[str, dict[str, Any]] = {}
 
-        # Plain mode + a policy with choose(): use a short binary prompt and
-        # compare the log-likelihood of ACCEPT vs OBJECTION. This avoids
-        # free-form confirmation parsing entirely. MockPolicy (and tag mode)
-        # fall back to the generation path below.
+        # Plain mode + a policy with choose(): decide from the log-likelihood
+        # of two equal-length one-token labels (Y = accept, N = object) using
+        # the full protocol context. All decisions are collected before any
+        # objection reason is generated (simultaneous confirmation).
         if self.output_format == "plain" and hasattr(self.policy, "choose"):
+            labels = ["Y", "N"]
+            choices: dict[str, int] = {}
             for role in roles:
+                other = self._other(role, roles)
                 prompt = confirm_choice_prompt_plain(
                     role=role,
                     problem=problem,
                     plan=plan,
                     own_thinking=thinking.get(role, ""),
+                    peer_thinking=thinking.get(other, ""),
+                    messages_text=messages_text,
+                    previous_context=previous_context,
+                    round_no=round_no,
                 )
                 seed_value = self.base_seed + self._call_index
                 self._call_index += 1
-                best = int(
-                    self.policy.choose(
-                        prompt,
-                        ["ACCEPT", "OBJECTION"],
-                        seed=seed_value,
-                    )
-                )
+                best = int(self.policy.choose(prompt, labels, seed=seed_value))
+                choices[role] = best
                 content = "ACCEPT" if best == 0 else "OBJECTION"
                 choice_input_tokens = getattr(self.policy, "last_input_tokens", None)
                 choice_output_tokens = getattr(self.policy, "last_output_tokens", None)
@@ -411,6 +425,7 @@ class ProtocolRunner:
                     input_tokens=choice_input_tokens,
                     output_tokens=choice_output_tokens,
                 )
+                token_counts = getattr(self.policy, "last_choice_token_counts", [])
                 self.raw_log.append(
                     {
                         "stage": STAGE_CONFIRM,
@@ -432,12 +447,15 @@ class ProtocolRunner:
                         ),
                         "finish_reason": None,
                         "hit_max_tokens": None,
-                        "choice_labels": ["ACCEPT", "OBJECTION"],
+                        "choice_labels": labels,
+                        "chosen_label": labels[best],
                         "choice_scores": getattr(
                             self.policy, "last_choice_scores", []
                         ),
-                        "choice_token_counts": getattr(
-                            self.policy, "last_choice_token_counts", []
+                        "choice_token_counts": token_counts,
+                        "choice_tokenization_equal": (
+                            len(token_counts) == 2
+                            and token_counts[0] == token_counts[1]
                         ),
                         "choice_token_ids": getattr(
                             self.policy, "last_choice_token_ids", []
@@ -452,6 +470,34 @@ class ProtocolRunner:
                     "decision": "accept" if best == 0 else "objection",
                     "reason": "",
                 }
+
+            # Generate a specific reason only for roles that objected. This
+            # happens after both choices are fixed, so decisions stay
+            # simultaneous and one role's reason cannot influence the other.
+            for role in roles:
+                if choices[role] == 0:
+                    continue
+                other = self._other(role, roles)
+                prompt = confirm_reason_prompt_plain(
+                    role=role,
+                    problem=problem,
+                    plan=plan,
+                    own_thinking=thinking.get(role, ""),
+                    peer_thinking=thinking.get(other, ""),
+                    messages_text=messages_text,
+                    previous_context=previous_context,
+                    round_no=round_no,
+                )
+                reason = self._generate_with(
+                    self.policy,
+                    prompt,
+                    STAGE_CONFIRM_REASON,
+                    role,
+                    "confirm_reason",
+                    int(self.max_tokens.get("confirm_reason", 128)),
+                    round_no=round_no,
+                )
+                confirmations[role]["reason"] = reason
             return confirmations
 
         prompt_builder = (
@@ -476,6 +522,7 @@ class ProtocolRunner:
                 role,
                 "confirm",
                 int(self.max_tokens["confirm"]),
+                round_no=round_no,
             )
             parsed = parse_confirmation(content)
             confirmations[role] = {
@@ -525,11 +572,11 @@ class ProtocolRunner:
 
         for round_idx in range(self.max_rounds):
             round_no = round_idx + 1
-            previous_context = self._format_previous(messages, plans, confirmations)
+            previous_context = self._format_previous(plans, confirmations)
 
             message_round = self.run_exchange(problem, thinking, previous_context, round_no)
             messages.append(message_round)
-            messages_text = self._format_messages(messages)
+            messages_text = self._format_messages(message_round)
 
             writer = roles[(problem_index + round_idx) % len(roles)]
             plan = self.run_plan(

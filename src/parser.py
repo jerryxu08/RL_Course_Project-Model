@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-TAGS = ("thinking", "message", "plan", "confirm", "answer")
+TAGS = ("thinking", "message", "plan", "confirm", "confirm_reason", "answer")
 
 
 @dataclass
@@ -25,6 +25,7 @@ class ParsedResponse:
     message: str | None = None
     plan: str | None = None
     confirm: str | None = None
+    confirm_reason: str | None = None
     answer: str | None = None
     raw: str = ""
     missing: list[str] = field(default_factory=list)
@@ -107,7 +108,7 @@ def parse_plain_stage(text: str | None, expected_tag: str) -> ParsedResponse:
         parsed.answer = content
         if not content:
             parsed.missing.append("answer")
-    elif expected_tag in ("thinking", "message", "plan"):
+    elif expected_tag in ("thinking", "message", "plan", "confirm_reason"):
         setattr(parsed, expected_tag, content)
         if not content:
             parsed.missing.append(expected_tag)

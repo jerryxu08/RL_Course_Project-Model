@@ -1,9 +1,11 @@
 """A deterministic mock policy for CPU tests (no model weights needed).
 
-It reads the [STAGE: ...] / [ROLE: ...] / [ROUND: ...] markers from prompts
-and emits stage-appropriate content. ``plain=True`` emits the new plain-text
-stage outputs; the default (``plain=False``) keeps the legacy XML-tag outputs
-so both parser paths stay tested.
+``ProtocolRunner`` supplies stage/role/round out-of-band through
+``set_call_context``. For backwards compatibility with legacy tag prompts the
+policy can also read the old [STAGE: ...] / [ROLE: ...] / [ROUND: ...] markers
+when no context was set. ``plain=True`` emits plain-text stage outputs; the
+default (``plain=False``) keeps the legacy XML-tag outputs so both parser
+paths stay tested.
 """
 from __future__ import annotations
 
@@ -24,6 +26,15 @@ class MockPolicy:
         self.answer = answer
         self.accept_every_round = accept_every_round
         self.plain = plain
+        self._call_context: dict[str, str] | None = None
+
+    def set_call_context(self, *, stage: str, role: str, round_no: int | str = 0) -> None:
+        """Record out-of-band metadata supplied by ProtocolRunner."""
+        self._call_context = {
+            "stage": str(stage).upper(),
+            "role": str(role).upper(),
+            "round_no": str(round_no),
+        }
 
     @staticmethod
     def _markers(prompt: str) -> dict[str, str]:
@@ -68,6 +79,9 @@ class MockPolicy:
                 return "ACCEPT"
             return f"OBJECTION: round {round_no} needs an explicit check of the overlap"
 
+        if stage == "CONFIRM_REASON":
+            return "The plan does not explicitly check the overlap condition."
+
         if stage == "EXECUTE":
             return f"The final answer is {self.answer}. \\boxed{{{self.answer}}}"
 
@@ -80,10 +94,15 @@ class MockPolicy:
         seed: int | None = None,
         prefix: str | None = None,
     ) -> str:
-        markers = self._markers(prompt)
-        stage = markers.get("STAGE", "").upper()
-        role = markers.get("ROLE", "A").upper()
-        round_no = markers.get("ROUND", "1")
+        if self._call_context is not None:
+            stage = self._call_context["stage"]
+            role = self._call_context["role"]
+            round_no = self._call_context["round_no"]
+        else:
+            markers = self._markers(prompt)
+            stage = markers.get("STAGE", "").upper()
+            role = markers.get("ROLE", "A").upper()
+            round_no = markers.get("ROUND", "1")
 
         content = self._content(stage, role, round_no)
         if self.plain:

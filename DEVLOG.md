@@ -1,5 +1,14 @@
 # DEVLOG
 
+## 2026-12-19 late — T5 semantic repair steps 4/3/5 implemented (not yet GPU-tested)
+
+- Step 4 (confirmation): `confirm_choice_prompt_plain` now includes both initial thoughts, current messages, plan and previous feedback; confirmation choices are equal-token one-letter labels `Y`/`N`; `run_confirm` records `choice_labels`, `chosen_label`, `choice_tokenization_equal`, and collects both decisions before reasons. On OBJECTION, a separate reason is generated (`confirm_reason_prompt_plain`, stage `CONFIRM_REASON`, cap 128) and stored in the confirmation record.
+- Step 3 (markers): plain prompts no longer contain `[STAGE]`, `[ROLE]`, `[ROUND]`, `[PROBLEM]`, `[PREVIOUS_ROUNDS]`, etc. `ProtocolRunner` passes stage/role/round to `MockPolicy` out-of-band via `set_call_context`; tag mode and marker parsing remain legacy-only.
+- Step 5 (history): `_format_previous` returns only the previous plan and the decisions/reasons; `_format_messages` renders only current-round messages. Round-2 prompts receive the objection reason as natural-language feedback; old transcript copies are not re-injected.
+- Config correction: restored safe 19b caps (thinking 512, message 256, plan 512, execute 768; confirm 30) and added `confirm_reason: 128` in configs/protocol.yaml and src/config.py. The 19c higher caps are not retained.
+- CPU tests: parser 16/16, environment 9/9, hf format 6/6, t5 diagnostics 3/3, semantic repair 3/3; mock episode passes.
+- Next: push, remote pull, rerun T5 with safe caps, label `smoke_2026-12-19d`; inspect choice tokenization/decisions, reason entries, round-2 prompt content and cap hits. T5 remains Blocked; T6/RL wait.
+
 ## 2026-12-19 late — Step 2 cap escalation stopped; round-2 echo / comparator first
 
 - 19b (job 1136122; caps 512/256/512/768 = commit 9409e0a): cap hits 66→22/100; peak nvidia-smi 8.72 GiB; 8/10 episodes still hit.

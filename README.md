@@ -2,7 +2,7 @@
 
 **Course:** SI252 Reinforcement Learning: Networked Model Collaboration  
 **Project:** Learning to Agree on a Plan for Collaborative Reasoning with Small Language Models  
-**Status:** 2026-12-19 — T2/T3 done; T5 **Blocked**. Step 1 confirmed truncation; step 2 cap escalation stopped: cap hits 66→22→11/100 but peak VRAM reached 10.49 GiB and all stages still hit. Next: prompt/history cleanup, confirmation context+reason, equal-token comparator (steps 3–5), then reassess; SFT cold start is the fallback. C2/C3 fork and RL not started.
+**Status:** 2026-12-19 — T2/T3 done; T5 **Blocked**. Cap escalation stopped; semantic repair steps 4/3/5 implemented: equal-token Y/N confirmation in full context, separate objection reason, no model-visible stage markers, clean round-2 history. Caps restored to safe 19b values. Next: rerun `smoke_2026-12-19d`; SFT cold start is the fallback. C2/C3 fork and RL not started.
 
 This is the starting point for the course project. It implements the **C4**
 protocol (independent thinking → exchange → plan → simultaneous confirmation →
@@ -14,9 +14,9 @@ reward can be tested on a CPU before a GPU is rented.
 If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
 first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
 [`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. **T5 is Blocked**; cap
-escalation is stopped (11/100 cap hits, 10.49 GiB peak). Next is the
-prompt/comparator repair (steps 3–5), with SFT cold start as fallback. Follow
-`HANDOFF.md` §0 and do not start T6 or RL.
+escalation is stopped and semantic repair steps 4/3/5 are implemented. Next is
+the rerun `smoke_2026-12-19d` with safe 19b caps. Follow `HANDOFF.md` §0 and
+do not start T6 or RL.
 
 ## Quick start (CPU, no model)
 

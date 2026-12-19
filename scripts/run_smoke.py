@@ -48,6 +48,7 @@ STAGE_TO_TAG = {
     "MESSAGE": "message",
     "PLAN": "plan",
     "CONFIRM": "confirm",
+    "CONFIRM_REASON": "confirm_reason",
     "EXECUTE": "answer",
 }
 

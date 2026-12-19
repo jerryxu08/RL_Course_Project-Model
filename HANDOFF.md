@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-19 23:45 (Asia/Shanghai)  
+**As of:** 2026-12-19 23:50 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,15 +8,14 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 remains **Blocked**. Raising caps twice
-> reduced cap hits 66 -> 22 -> 11/100 but pushed peak VRAM to 10.49 GiB and
-> still left every stage hitting its cap. **Stop cap escalation.** Keep the
-> repo's safe 19b caps (512/256/512/768) and do repair steps 3-5 first:
-> prompt/history cleanup, confirmation context + objection reason, and an
-> equal-token comparator. 73-77% of the remaining cap hits are forced round-2
-> prompt echo; all 40 confirmation choices are biased OBJECTION. If role
-> compliance remains weak after that, move SFT cold start earlier. Do not
-> start T6 or RL.
+> **If you read only one thing:** T5 remains **Blocked**. Semantic repair
+> steps 4, 3, 5 are now implemented in code: full-context equal-token
+> confirmation (`Y`/`N`), separate objection reasons, no model-visible control
+> markers, and clean natural-language history. Repo caps are restored to the
+> safe 19b values (512/256/512/768; reason 128) — no more cap escalation.
+> **Next: pull and rerun T5 as `smoke_2026-12-19d`**; inspect choice
+> tokenization, objection reasons, round-2 prompts and cap hits. Do not start
+> T6 or RL. SFT cold start remains the fallback.
 
 ## 0. CURRENT (2026-12-19) — T5 reverted to Blocked; repair plan
 
@@ -145,6 +144,40 @@ is not available to you; the state you need is distilled here and in
 - T5 remains Blocked; do not start T6 or RL until the revised content rubric
   passes.
 
+### Semantic repair steps 4/3/5 — implemented 2026-12-19 late (not yet GPU-tested)
+
+- **Step 4 (confirmation):** `confirm_choice_prompt_plain` now carries the full
+  protocol context (both initial thoughts, both current messages, plan and
+  previous feedback). `run_confirm` scores equal-token one-letter candidates
+  `Y`/`N` (instead of biased `ACCEPT` vs `OBJECTION`), logs `choice_labels`,
+  `chosen_label` and `choice_tokenization_equal`, and collects both decisions
+  before generating reasons. An OBJECTION produces a separate plain-text
+  reason via `confirm_reason_prompt_plain` (stage `CONFIRM_REASON`,
+  `max_tokens.confirm_reason = 128`), stored in
+  `confirmations[role]["reason"]`.
+- **Step 3 (markers):** plain prompts no longer contain `[STAGE]`, `[ROLE]`,
+  `[ROUND]`, `[PROBLEM]`, `[PREVIOUS_ROUNDS]` etc. `ProtocolRunner` supplies
+  stage/role/round to `MockPolicy` out-of-band (`set_call_context`); marker
+  parsing remains only as a legacy fallback for tag prompts. Tag mode is
+  unchanged.
+- **Step 5 (history):** `_format_previous` returns only the previous plan and
+  the two decisions/reasons in natural language. `_format_messages` renders
+  only the current round's messages. Round-2 message/plan/confirmation/reason
+  prompts include "Feedback on the previous plan" with the objection reasons;
+  old transcript copies and marker labels are no longer re-injected.
+- **Config correction:** repo caps are restored to the safe 19b values
+  (thinking 512, message 256, plan 512, execute 768, confirm 30) plus
+  `confirm_reason: 128`. The 19c higher caps are not retained.
+- CPU tests: parser 16/16, environment 9/9, hf format 6/6, t5 diagnostics 3/3,
+  semantic repair 3/3; mock episode passes.
+- **Next:** push, remote pull, rerun T5 with these safe caps, label
+  `smoke_2026-12-19d` (same data/config otherwise). Check
+  `choice_diagnostics` (decision counts, Y/N token counts,
+  `choice_tokenization_equal`), `CONFIRM_REASON` entries for objectors,
+  round-2 prompts (reason present; no prompt echo/stage labels), and
+  `cap_hits_total`. If role compliance remains weak, SFT cold start (T14) is
+  the next lever; do not raise caps.
+
 ## 0a. Previous update (2026-12-18 16:30) — rerun #2: plain-text switch
 
 - T5 rerun #2 (job `1130234`, 2080 Ti 11GB, FP16, commit `1b0a083`) completed
@@ -241,7 +274,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #4 content incomplete; step 1 66/100 cap hits; step 2 cap calibration stopped at 11/100 hits and 10.49 GiB VRAM; remaining hits are mostly round-2 prompt echo; next = prompt/comparator repair (steps 3-5), SFT fallback; no more cap increases** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #4 content incomplete; step 1 66/100 cap hits; step 2 cap calibration stopped at 11/100 hits and 10.49 GiB VRAM; semantic repair steps 4/3/5 implemented (equal-token Y/N confirmation + reason, marker cleanup, clean history); rerun `smoke_2026-12-19d` pending; no more cap increases; SFT fallback** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -258,9 +291,10 @@ Blackwell node is currently down.
 
 - Repository skeleton and protocol prompts/parser/mock policy/C4 runner
   (`src/`, `tests/`, `docs/protocol.md`).
-- `python tests/test_parser.py` → 15/15 pass; `python tests/test_environment.py`
+- `python tests/test_parser.py` → 16/16 pass; `python tests/test_environment.py`
   → 9/9 pass; `python tests/test_hf_policy_format.py` → 6/6 pass;
   `python tests/test_t5_diagnostics.py` → 3/3 pass;
+  `python tests/test_semantic_repair.py` → 3/3 pass;
   `python scripts/run_mock_episode.py` → one mock C4 episode reaches consensus.
 - Commit `d36026a` is the initial skeleton. Later local changes (scope
   confirmation + these handoff docs) are committed by the team.
@@ -276,13 +310,12 @@ Blackwell node is currently down.
   choice tokenization 1 vs 3 tokens),
   `results/summary/t5_smoke_2026-12-19b.json` (step-2 caps 512/256/512/768,
   22/100 cap hits, peak 8.72 GiB), and
-  `results/summary/t5_smoke_2026-12-19c.json` (uncommitted higher caps,
+  `results/summary/t5_smoke_2026-12-19c.json` (higher caps 768/512/768/768,
   11/100 cap hits, peak 10.49 GiB, all stages still hit); raw logs are in
   `results/raw/` on the cluster.
-- **Not yet verified:** complete, meaningful C4 flow after the T5 repair
-  (truncation-free content, objection reasons, clean prompts), calibrated caps,
-  validated choice comparator, C2/C3 fork, Math-Verify evaluation, 7B baseline,
-  SFT/RL.
+- **Not yet verified:** complete, meaningful C4 flow after the semantic repair
+  (steps 4/3/5), post-repair cap hits, validated comparator, C2/C3 fork,
+  Math-Verify evaluation, 7B baseline, SFT/RL.
 - `src/hf_policy.py` (`HFCausalLMPolicy`) uses the chat template; the
   2026-12-18 rerun confirmed `chat_template=true`, but XML tags still failed.
   The new plain mode avoids tags.

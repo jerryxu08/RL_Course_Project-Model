@@ -114,6 +114,13 @@ def test_parse_plain_stage_tolerates_open_tag():
     assert parsed.thinking == "a short thought"
 
 
+def test_parse_plain_stage_confirm_reason():
+    parsed = parse_plain_stage("The plan misses the boundary check.", "confirm_reason")
+    assert parsed.ok
+    assert parsed.confirm_reason == "The plan misses the boundary check."
+    assert not parse_plain_stage("", "confirm_reason").ok
+
+
 TESTS = [
     test_parse_all_tags,
     test_parse_stage_missing,
@@ -130,6 +137,7 @@ TESTS = [
     test_parse_plain_stage_confirm,
     test_parse_plain_stage_answer,
     test_parse_plain_stage_tolerates_open_tag,
+    test_parse_plain_stage_confirm_reason,
 ]
 
 

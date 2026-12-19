@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-19
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked**; cap calibration job `1136211`: hits 22→11 but all stages still hit (thinking 1, message 7, plan 2, execute 1); peak VRAM 10.49 GiB; do not raise blindly; next: prompt/role cleanup (steps 3–5); T6/RL wait.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked**; cap escalation stopped; semantic repair steps 4/3/5 implemented (Y/N equal-token confirmation + objection reason; marker removal; clean round-2 history); caps restored to safe 19b values + reason 128; next: rerun T5 `smoke_2026-12-19d`; T6/RL wait.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked**; step 1 diagnostic: 66/100 cap hits; step 2 calibration `1136122`: 22/100; next calibration `1136211` (caps 768/512/768/768): 11/100 cap hits (thinking 1/20, message 7/40, plan 2/20, execute 1/20), 7/10 episodes truncated; peak VRAM 10.49 GiB, no OOM; other content issues remain | Do not raise caps blindly (only ~518 MiB headroom); proceed to step 3 (remove markers), step 4 (confirmation context/reason + comparator), step 5 (round-2 echo), then reassess caps; T6/RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked**; step 1 diagnostic 66/100 cap hits; step 2 calibration stopped (22/100 then 11/100, peak VRAM 10.49 GiB); remaining hits mostly round-2 echo; **semantic repair steps 4/3/5 implemented** (equal-token Y/N confirmation in full context, separate objection reason, marker removal, clean history) | Do not raise caps; run `smoke_2026-12-19d` with safe 19b caps + confirm_reason 128; verify choice tokenization, reasons, round-2 prompts, cap hits; if role compliance remains weak → SFT cold start; T6/RL wait |
 
 **T5 acceptance (revised 2026-12-19):** 10 problems; every episode completes C4 (thinking → exchange → plan → simultaneous confirmation → round 2 when needed → execute); every stage output is complete (not cut by max_new_tokens), meaningful for its role, and contains no model-emitted stage/round labels; an objection includes a specific non-empty reason that is fed into round 2; correctness, consensus rate and cooperation gain are **not** T5 gates. Record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
