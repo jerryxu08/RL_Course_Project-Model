@@ -21,6 +21,11 @@
 | Parse rate (all required tags) | |
 | `parsed_ok` count | |
 | Consensus count | |
+| Cap-hit attempts (generated stages) | |
+| Cap-hit attempts by stage | |
+| Finish reasons by stage | |
+| Choice decisions (ACCEPT / OBJECTION) | |
+| Choice mean scores (ACCEPT / OBJECTION) | |
 | Peak VRAM (GB) | |
 | Total wall time (s) | |
 | Tokens/s (total generated / wall) | |
@@ -41,6 +46,13 @@
 | 8 | | | | | | | | | |
 | 9 | | | | | | | | | |
 | 10 | | | | | | | | | |
+
+## Instrumentation diagnostics (2026-12-19+)
+
+- `cap_hits_total` / `cap_hits_by_stage`: ...
+- `finish_reason_by_stage`: ...
+- `max_output_tokens_by_stage` vs `max_tokens_by_stage`: ...
+- `choice_diagnostics`: decision counts, mean scores, token-count pairs, tokenizations...
 
 ## Failures / raw output
 

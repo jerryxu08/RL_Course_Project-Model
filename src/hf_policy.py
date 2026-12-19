@@ -48,6 +48,25 @@ def render_chat_prompt(
     )
 
 
+def classify_finish_reason(
+    generated_tokens: int,
+    max_new_tokens: int,
+    ended_with_eos: bool,
+) -> tuple[str, bool]:
+    """Derive a finish reason and whether generation reached the token cap.
+
+    ``transformers.generate`` does not expose an API-style finish_reason.
+    We derive it from the generated token count and the last token:
+    ``stop`` = ended on EOS, ``length`` = reached max_new_tokens without EOS,
+    ``other`` = stopped early without EOS. Returns (finish_reason, hit_cap).
+    """
+    if ended_with_eos:
+        return "stop", False
+    if generated_tokens >= max_new_tokens:
+        return "length", True
+    return "other", False
+
+
 class HFCausalLMPolicy:
     def __init__(
         self,
@@ -96,7 +115,26 @@ class HFCausalLMPolicy:
         # exact input/output token accounting when available.
         self.last_input_tokens: int | None = None
         self.last_output_tokens: int | None = None
+        self.last_finish_reason: str | None = None
+        self.last_hit_max_tokens: bool | None = None
+        self.last_max_new_tokens: int | None = None
         self.last_choice_scores: list[float] = []
+        self.last_choice_token_counts: list[int] = []
+        self.last_choice_token_ids: list[list[int]] = []
+        self.last_choice_tokens: list[list[str]] = []
+
+    def _eos_token_ids(self) -> set[int]:
+        """Collect EOS ids from the tokenizer and generation config."""
+        ids: set[int] = set()
+        for source in (self.tokenizer, getattr(self.model, "generation_config", None)):
+            value = getattr(source, "eos_token_id", None)
+            if value is None:
+                continue
+            if isinstance(value, (list, tuple, set)):
+                ids.update(int(item) for item in value if item is not None)
+            else:
+                ids.add(int(value))
+        return ids
 
     def generate(
         self,
@@ -127,11 +165,13 @@ class HFCausalLMPolicy:
         )
         inputs = {key: value.to(self.model.device) for key, value in inputs.items()}
         self.last_input_tokens = int(inputs["input_ids"].shape[1])
+        requested_max_tokens = int(max_tokens or self.max_new_tokens)
+        self.last_max_new_tokens = requested_max_tokens
 
         with torch.no_grad():
             output = self.model.generate(
                 **inputs,
-                max_new_tokens=max_tokens or self.max_new_tokens,
+                max_new_tokens=requested_max_tokens,
                 do_sample=True,
                 temperature=self.temperature,
                 top_p=self.top_p,
@@ -139,7 +179,17 @@ class HFCausalLMPolicy:
             )
 
         new_tokens = output[0][inputs["input_ids"].shape[1]:]
-        self.last_output_tokens = int(new_tokens.shape[0])
+        generated_count = int(new_tokens.shape[0])
+        self.last_output_tokens = generated_count
+        ended_with_eos = bool(
+            new_tokens.numel()
+            and int(new_tokens[-1].item()) in self._eos_token_ids()
+        )
+        self.last_finish_reason, self.last_hit_max_tokens = classify_finish_reason(
+            generated_count,
+            requested_max_tokens,
+            ended_with_eos,
+        )
         generated = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
         return (prefix or "") + generated
 
@@ -179,6 +229,8 @@ class HFCausalLMPolicy:
 
         scores: list[float] = []
         lengths: list[int] = []
+        token_ids: list[list[int]] = []
+        tokens: list[list[str]] = []
         with torch.no_grad():
             for choice in choices:
                 choice_ids = self.tokenizer(
@@ -187,6 +239,10 @@ class HFCausalLMPolicy:
                     return_tensors="pt",
                 ).input_ids.to(self.model.device)
                 choice_len = int(choice_ids.shape[1])
+                ids_for_choice = [int(item) for item in choice_ids[0].tolist()]
+                lengths.append(choice_len)
+                token_ids.append(ids_for_choice)
+                tokens.append(self.tokenizer.convert_ids_to_tokens(ids_for_choice))
                 input_ids = torch.cat([prompt_ids, choice_ids], dim=1)
                 logits = self.model(
                     input_ids=input_ids,
@@ -199,10 +255,12 @@ class HFCausalLMPolicy:
                 targets = choice_ids[0]
                 positions = torch.arange(choice_len, device=log_probs.device)
                 scores.append(float(log_probs[positions, targets].mean().item()))
-                lengths.append(choice_len)
 
         best = int(max(range(len(scores)), key=lambda index: scores[index]))
         self.last_input_tokens = prompt_len
         self.last_output_tokens = lengths[best]
         self.last_choice_scores = scores
+        self.last_choice_token_counts = lengths
+        self.last_choice_token_ids = token_ids
+        self.last_choice_tokens = tokens
         return best

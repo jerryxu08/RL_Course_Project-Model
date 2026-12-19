@@ -1,5 +1,17 @@
 # DEVLOG
 
+## 2026-12-19 — T5 repair step 1: instrumentation only (no behavior change)
+
+- Implemented instrumentation for the T5 repair plan:
+  - `HFCausalLMPolicy.generate()` records `last_finish_reason` (`stop` / `length` / `other`), `last_hit_max_tokens`, `last_max_new_tokens` plus existing exact input/output tokens.
+  - `choose()` records candidate token counts, token IDs and token strings.
+  - `ProtocolRunner.raw_log` now stores `method` (`generate` / `choice_scoring`), `max_tokens`, `input_tokens`, `output_tokens`, `finish_reason`, `hit_max_tokens`; choice entries also record labels, scores and tokenizations.
+  - `run_smoke.py` summary adds cap-hit / finish-reason summaries and `choice_diagnostics`.
+- No prompt, token-cap, parser or decoding changes. T5 remains Blocked.
+- Existing 2026-12-18c data (new aggregate over old `choice_scores` only): 40 calls, all OBJECTION; mean ACCEPT -15.868, mean OBJECTION -9.608, mean gap -6.260. Tokenization was not recorded in that run.
+- CPU tests: parser 15/15, environment 9/9, hf format 6/6, new diagnostics tests 3/3; mock episode passes.
+- Next: remote pull and run diagnostic T5 with the same config/label `smoke_2026-12-19a`, then inspect cap hits, finish reasons and choice tokenization before deciding cap/prompt changes.
+
 ## 2026-12-19 — T5 reverted to Blocked after human review; repair plan
 
 - Rerun #4 (`32b6c0d`, job `1130592`) reached stage-valid 10/10 (non-empty / choice-valid), consensus 0/10; all 40 confirmation choices were OBJECTION (mean log-prob ACCEPT -15.87 vs OBJECTION -9.61); `\boxed{}` 7/10; no OOM. T5 had been moved to Done on the stage-valid criterion.

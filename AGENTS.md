@@ -52,10 +52,9 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 
 ## Current remote task
 
-**T5 is Blocked (reverted 2026-12-19).** Do not start T6/RL or rerun T5
-until the repair plan in `HANDOFF.md` §0 lands. The latest rerun #4 passed
-only the non-empty stage-valid check; human review found truncation, missing
-objection reasons, model-emitted stage labels, confirmation context loss, and
-round-2 prompt echo. Read `HANDOFF.md` §0 for the T5 repair plan and the
-revised content-based T5 goal (correctness, consensus and cooperation gain
-are not T5 gates).
+**T5 is Blocked (reverted 2026-12-19).** Repair step 1 instrumentation is
+implemented (no behavior changes). Next: pull, run the diagnostic T5 rerun
+`smoke_2026-12-19a` with the same config, and inspect cap-hit/finish-reason/
+choice-tokenization summaries; then continue the repair plan in `HANDOFF.md`
+§0. Do not change caps/prompts until the diagnostic data is recorded. Do not
+start T6 or RL. Correctness, consensus and cooperation gain are not T5 gates.

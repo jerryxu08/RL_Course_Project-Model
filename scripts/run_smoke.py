@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -254,6 +254,114 @@ def failed_stage_attempts(result_dict: dict[str, Any]) -> list[dict[str, Any]]:
     return failed
 
 
+def stage_cap_diagnostics(episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize generated-attempt length / cap-hit / finish-reason data."""
+    attempts: Counter[str] = Counter()
+    cap_hits: Counter[str] = Counter()
+    finish_reasons: dict[str, Counter[str]] = defaultdict(Counter)
+    max_tokens_by_stage: dict[str, int] = {}
+    max_output_tokens_by_stage: dict[str, int] = {}
+    episodes_with_cap_hits = 0
+
+    for episode in episodes:
+        raw_log = (episode.get("result") or {}).get("raw_log", [])
+        episode_hit = False
+        for entry in raw_log:
+            if entry.get("method") == "choice_scoring" or "choice_scores" in entry:
+                continue
+            stage = entry.get("stage") or "unknown"
+            attempts[stage] += 1
+            max_tokens = entry.get("max_tokens")
+            if max_tokens is not None:
+                max_tokens_by_stage[stage] = max(
+                    max_tokens_by_stage.get(stage, 0), int(max_tokens)
+                )
+            output_tokens = entry.get("output_tokens")
+            if output_tokens is not None:
+                max_output_tokens_by_stage[stage] = max(
+                    max_output_tokens_by_stage.get(stage, 0), int(output_tokens)
+                )
+            if entry.get("hit_max_tokens") is True:
+                cap_hits[stage] += 1
+                episode_hit = True
+            reason = entry.get("finish_reason")
+            if reason:
+                finish_reasons[stage][str(reason)] += 1
+        if episode_hit:
+            episodes_with_cap_hits += 1
+
+    return {
+        "generated_attempts_by_stage": {
+            stage: int(attempts[stage]) for stage in sorted(attempts)
+        },
+        "cap_hits_total": int(sum(cap_hits.values())),
+        "cap_hits_by_stage": {
+            stage: int(cap_hits.get(stage, 0)) for stage in sorted(attempts)
+        },
+        "episodes_with_cap_hits": int(episodes_with_cap_hits),
+        "finish_reason_by_stage": {
+            stage: dict(sorted(finish_reasons[stage].items()))
+            for stage in sorted(finish_reasons)
+        },
+        "max_tokens_by_stage": dict(sorted(max_tokens_by_stage.items())),
+        "max_output_tokens_by_stage": dict(sorted(max_output_tokens_by_stage.items())),
+    }
+
+
+def choice_diagnostics(episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate likelihood-choice scores and candidate tokenizations."""
+    score_rows: list[list[float]] = []
+    decisions: Counter[str] = Counter()
+    counts_observed: set[tuple[int, ...]] = set()
+    tokenizations_observed: set[tuple[tuple[str, ...], ...]] = set()
+
+    for episode in episodes:
+        raw_log = (episode.get("result") or {}).get("raw_log", [])
+        for entry in raw_log:
+            if entry.get("method") != "choice_scoring" and "choice_scores" not in entry:
+                continue
+            scores = entry.get("choice_scores") or []
+            if len(scores) == 2:
+                score_rows.append([float(scores[0]), float(scores[1])])
+            decisions[str(entry.get("raw", "")).upper()] += 1
+            counts = entry.get("choice_token_counts") or []
+            if counts:
+                counts_observed.add(tuple(int(item) for item in counts))
+            tokens = entry.get("choice_tokens") or []
+            if tokens:
+                tokenizations_observed.add(
+                    tuple(tuple(str(token) for token in choice) for choice in tokens)
+                )
+
+    result: dict[str, Any] = {
+        "n_calls": int(sum(decisions.values())),
+        "decision_counts": dict(sorted(decisions.items())),
+    }
+    if score_rows:
+        accept_scores = [row[0] for row in score_rows]
+        objection_scores = [row[1] for row in score_rows]
+        result.update(
+            {
+                "n_scored": len(score_rows),
+                "mean_accept": sum(accept_scores) / len(accept_scores),
+                "mean_objection": sum(objection_scores) / len(objection_scores),
+                "mean_gap_accept_minus_objection": (
+                    sum(a - b for a, b in zip(accept_scores, objection_scores))
+                    / len(score_rows)
+                ),
+            }
+        )
+    if counts_observed:
+        result["token_count_pairs_observed"] = [
+            list(pair) for pair in sorted(counts_observed)
+        ]
+    if tokenizations_observed:
+        result["tokenizations_observed"] = [
+            [list(choice) for choice in pair] for pair in sorted(tokenizations_observed)
+        ]
+    return result
+
+
 def make_summary(
     meta: dict[str, Any],
     episodes: list[dict[str, Any]],
@@ -275,7 +383,7 @@ def make_summary(
         for item in failed:
             tag = item.get("expected_tag") or "unknown"
             failed_by_tag[tag] += 1
-    return {
+    summary = {
         "n_problems_planned": n_problems_planned,
         "n_problems_attempted": attempted,
         "n_parsed_ok": parsed_ok,
@@ -301,6 +409,9 @@ def make_summary(
         "nvidia_smi_peak_mb": meta.get("nvidia_smi_peak_mb", 0),
         "nvidia_smi_samples": meta.get("nvidia_smi_samples", 0),
     }
+    summary.update(stage_cap_diagnostics(episodes))
+    summary["choice_diagnostics"] = choice_diagnostics(episodes)
+    return summary
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:

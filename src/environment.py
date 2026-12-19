@@ -186,14 +186,16 @@ class ProtocolRunner:
                 seed=seed_value,
                 prefix=prefix,
             )
+            reported_input_tokens = getattr(policy, "last_input_tokens", None)
+            reported_output_tokens = getattr(policy, "last_output_tokens", None)
             self.usage.add(
                 stage,
                 attempt_prompt,
                 text,
                 self.counter,
                 is_comm=stage in {STAGE_MESSAGE, STAGE_PLAN, STAGE_CONFIRM},
-                input_tokens=getattr(policy, "last_input_tokens", None),
-                output_tokens=getattr(policy, "last_output_tokens", None),
+                input_tokens=reported_input_tokens,
+                output_tokens=reported_output_tokens,
             )
             parsed = (
                 parse_plain_stage(text, expected_tag)
@@ -207,6 +209,20 @@ class ProtocolRunner:
                     "attempt": attempt,
                     "raw": text,
                     "parsed_ok": parsed.ok,
+                    "method": "generate",
+                    "max_tokens": int(max_tokens),
+                    "input_tokens": (
+                        int(reported_input_tokens)
+                        if reported_input_tokens is not None
+                        else int(self.counter.count(attempt_prompt))
+                    ),
+                    "output_tokens": (
+                        int(reported_output_tokens)
+                        if reported_output_tokens is not None
+                        else int(self.counter.count(text))
+                    ),
+                    "finish_reason": getattr(policy, "last_finish_reason", None),
+                    "hit_max_tokens": getattr(policy, "last_hit_max_tokens", None),
                 }
             )
             if parsed.ok:
@@ -384,14 +400,16 @@ class ProtocolRunner:
                     )
                 )
                 content = "ACCEPT" if best == 0 else "OBJECTION"
+                choice_input_tokens = getattr(self.policy, "last_input_tokens", None)
+                choice_output_tokens = getattr(self.policy, "last_output_tokens", None)
                 self.usage.add(
                     STAGE_CONFIRM,
                     prompt,
                     content,
                     self.counter,
                     is_comm=True,
-                    input_tokens=getattr(self.policy, "last_input_tokens", None),
-                    output_tokens=getattr(self.policy, "last_output_tokens", None),
+                    input_tokens=choice_input_tokens,
+                    output_tokens=choice_output_tokens,
                 )
                 self.raw_log.append(
                     {
@@ -400,8 +418,32 @@ class ProtocolRunner:
                         "attempt": 0,
                         "raw": content,
                         "parsed_ok": True,
+                        "method": "choice_scoring",
+                        "max_tokens": None,
+                        "input_tokens": (
+                            int(choice_input_tokens)
+                            if choice_input_tokens is not None
+                            else int(self.counter.count(prompt))
+                        ),
+                        "output_tokens": (
+                            int(choice_output_tokens)
+                            if choice_output_tokens is not None
+                            else int(self.counter.count(content))
+                        ),
+                        "finish_reason": None,
+                        "hit_max_tokens": None,
+                        "choice_labels": ["ACCEPT", "OBJECTION"],
                         "choice_scores": getattr(
                             self.policy, "last_choice_scores", []
+                        ),
+                        "choice_token_counts": getattr(
+                            self.policy, "last_choice_token_counts", []
+                        ),
+                        "choice_token_ids": getattr(
+                            self.policy, "last_choice_token_ids", []
+                        ),
+                        "choice_tokens": getattr(
+                            self.policy, "last_choice_tokens", []
                         ),
                     }
                 )

@@ -39,6 +39,9 @@ class ChoiceMockPolicy(MockPolicy):
         self.last_input_tokens = 5
         self.last_output_tokens = 1
         self.last_choice_scores = [0.0, 0.0]
+        self.last_choice_token_counts = [1, 1]
+        self.last_choice_token_ids = [[10], [20]]
+        self.last_choice_tokens = [["ACC"], ["OBJ"]]
 
     def choose(self, prompt, choices, seed=None):
         self.choose_calls.append((prompt, choices))
@@ -59,6 +62,13 @@ def test_plain_choice_confirmation_accept():
     assert "Should you accept this plan" in prompt
     assert choices == ["ACCEPT", "OBJECTION"]
     assert result.confirmations[0]["A"]["decision"] == "accept"
+    choice_entries = [
+        entry for entry in result.raw_log if entry.get("method") == "choice_scoring"
+    ]
+    assert choice_entries
+    assert choice_entries[0]["choice_scores"] == [0.0, 0.0]
+    assert choice_entries[0]["choice_token_counts"] == [1, 1]
+    assert choice_entries[0]["choice_tokens"] == [["ACC"], ["OBJ"]]
 
 
 def test_plain_choice_confirmation_objection():
