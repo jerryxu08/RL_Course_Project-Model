@@ -52,11 +52,10 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 
 ## Current remote task
 
-**T5 rerun #4 (likelihood-choice confirmation):** pull the 2026-12-18
-confirmation fix, then rerun the 10-problem smoke test on one 2080 Ti 11GB with
-`Qwen/Qwen2.5-Math-1.5B-Instruct` in `float16`. Plain mode made the
-non-confirmation stages valid (rerun #3), but free-form confirmation still
-failed; `run_confirm` now uses `HFCausalLMPolicy.choose()` to compare the
-log-probability of ACCEPT vs OBJECTION instead of parsing generated text. See
-`HANDOFF.md` §0 for the status and rerun command. After T5 passes (stage-valid
-≥90%; report consensus), the next card is T6 (50–100 problem pilot).
+**T5 is Blocked (reverted 2026-12-19).** Do not start T6/RL or rerun T5
+until the repair plan in `HANDOFF.md` §0 lands. The latest rerun #4 passed
+only the non-empty stage-valid check; human review found truncation, missing
+objection reasons, model-emitted stage labels, confirmation context loss, and
+round-2 prompt echo. Read `HANDOFF.md` §0 for the T5 repair plan and the
+revised content-based T5 goal (correctness, consensus and cooperation gain
+are not T5 gates).

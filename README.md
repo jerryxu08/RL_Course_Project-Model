@@ -2,7 +2,7 @@
 
 **Course:** SI252 Reinforcement Learning: Networked Model Collaboration  
 **Project:** Learning to Agree on a Plan for Collaborative Reasoning with Small Language Models  
-**Status:** 2026-12-18 — T2/T3 done; T5 blocked after rerun #3 (plain mode made non-confirm stages valid; free-form confirmation still fails); likelihood-based confirmation fix applied, rerun pending. C2/C3 fork and RL not started.
+**Status:** 2026-12-19 — T2/T3 done; T5 **reverted to Blocked** after human review of rerun #4 (stage-valid 10/10 but truncation, missing objection reasons, stage labels, missing confirmation context, round-2 echo); repair plan in HANDOFF §0. C2/C3 fork and RL not started.
 
 This is the starting point for the course project. It implements the **C4**
 protocol (independent thinking → exchange → plan → simultaneous confirmation →
@@ -13,10 +13,9 @@ reward can be tested on a CPU before a GPU is rented.
 
 If you are an agent taking over on the cluster, read [`AGENTS.md`](AGENTS.md)
 first, then [`HANDOFF.md`](HANDOFF.md), `TASKS.md`, `DEVLOG.md`,
-[`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. The current next task is
-**the T5 rerun** after the 2026-12-18 likelihood-choice confirmation fix: a
-10-problem smoke test on a 2080 Ti 11GB with the 1.5B model in `float16`,
-`--run-label smoke_2026-12-18c`. See `HANDOFF.md` §0.
+[`CLUSTER.md`](CLUSTER.md), and `docs/protocol.md`. **T5 is Blocked again
+after human review of rerun #4**; follow the T5 repair plan in `HANDOFF.md`
+§0 and do not start T6 or RL. See `HANDOFF.md` §0.
 
 ## Quick start (CPU, no model)
 

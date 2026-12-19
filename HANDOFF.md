@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-18 16:50 (Asia/Shanghai)  
+**As of:** 2026-12-19 17:00 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,50 +8,72 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 is blocked after rerun #3: plain mode made
-> thinking/message/plan/answer valid, but free-form confirmation still fails
-> (70/74 invalid). Pull the likelihood-choice fix and **rerun T5** with
-> `--run-label smoke_2026-12-18c`. Report stage-valid rate, consensus, boxed
-> coverage, tokens/s, VRAM. Do not start T6 or RL until T5 passes.
+> **If you read only one thing:** T5 is **Blocked again after human review of
+> rerun #4**. `stage-valid 10/10` only meant non-empty/choice-valid; the actual
+> trajectories still have truncation, missing objection reasons, model-emitted
+> stage labels, missing confirmation context, and round-2 prompt echo. Do not
+> run T6 or RL. Follow the T5 repair plan below; rerun T5 only after the fixes
+> are committed.
 
-## 0. CURRENT (2026-12-18 16:50) — rerun #3: plain mode works except confirmation; use likelihood choice
+## 0. CURRENT (2026-12-19) — T5 reverted to Blocked; repair plan
 
-- T5 rerun #3 (job `1130454`, 2080 Ti 11GB, FP16, commit `44bbe07`,
-  `output_format=plain`, `chat_template=true`): 10/10 no OOM; `parsed_ok 1/10`;
-  consensus 1/10. Non-confirm stages valid: thinking 20/20, message 38/38,
-  plan 19/19, answer 20/20 attempts. **Only confirm fails: 70/74 invalid**;
-  outputs are prompt echoes/fragments (`[STative: None]`, repeated `[round: 1]`,
-  `(none)`), not ACCEPT/OBJECTION. `\boxed{}` coverage 7/10; the sole valid
-  episode #10 has no boxed answer.
-- **Decision:** don't parse free-form confirmation text any more. Plain mode
-  now uses a **likelihood-based binary choice**: a short confirm prompt asks
-  "Should you accept this plan? Answer ACCEPT or OBJECTION", and
-  `HFCausalLMPolicy.choose()` compares the mean log-probability of the
-  `ACCEPT` vs `OBJECTION` continuations. The environment records the chosen
-  decision and choice scores. This minimizes dependence on the 1.5B model
-  following an exact output format. `run_smoke.py` meta now has
-  `confirmation_method`.
-- **Next task: `git pull`, then rerun T5** with new labels (do not overwrite
-  the previous three failed runs):
+- Latest result (rerun #4): job `1130592`, 2080 Ti 11GB, FP16, commit
+  `32b6c0d`, `output_format=plain`, `confirmation_method=choice_scoring`,
+  `chat_template=true`. 10/10 stage-valid (non-empty), 0/10 consensus; all 40
+  confirmation choices were OBJECTION (mean ACCEPT log-prob -15.87 vs
+  OBJECTION -9.61); `\boxed{}` 7/10; no OOM. T5 had been moved to Done on the
+  stage-valid criterion; after human review it is **reverted to Blocked**.
+- Why: stage-valid only checks non-empty output. It does not check that the
+  content is the requested stage (initial method / message / plan), complete,
+  not truncated, or that an objection has a reason. Observed problems:
+  thinking/message/plan are cut off; messages sometimes contain misread or
+  fabricated errors; outputs include stage/round labels such as `[round 1]`;
+  the confirmation choice prompt omits peer thinking, messages and history and
+  generates no objection reason; round 2 often repeats prompt/history
+  (`A: objective` loops).
+- **Revised T5 goal:** the model must execute the whole C4 flow end to end
+  (independent thinking -> exchange -> plan -> simultaneous confirm -> round 2
+  when needed -> execution), and every stage must produce meaningful, complete
+  content. T5 does **not** gate on correctness, consensus rate, or cooperation
+  gain. T6/RL wait.
 
-  ```bash
-  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
-    --dtype float16 --num-problems 10 --max-level 2 \
-    --output results/raw/smoke_2026-12-18c.json \
-    --summary results/summary/t5_smoke_2026-12-18c.json \
-    --run-label smoke_2026-12-18c
-  ```
+### T5 repair plan (2026-12-19; no T5 rerun until these land)
 
-  Use the same Slurm partition / 1x 2080 Ti as before. Confirm meta has
-  `"output_format": "plain"`, `"confirmation_method": "choice_scoring"`,
-  `"chat_template": true`.
-- **T5 acceptance:** stage-valid rate ≥90% (non-confirm stages non-empty;
-  confirm decision valid via choice scoring); report consensus and `\boxed{}`
-  coverage separately (boxed is a diagnostic, not a T5 gate). Update
-  `results/summary/t5_smoke_2026-12-18c.md`, `DEVLOG.md`, `TASKS.md`.
-- If consensus is still 0 or messages/plans are still full solutions, the next
-  step is SFT cold start / stronger prompts, not more parser tweaks. Do not
-  start T6/RL until T5 passes.
+1. **Instrument first.** Record `finish_reason` (or equivalent), input/output
+   token counts and per-stage max tokens; measure how many stage calls hit the
+   cap. Confirm the truncation diagnosis before choosing final caps.
+2. **Raise/calibrate token caps.** Use temporary diagnostic caps large enough
+   to eliminate truncation (draft: thinking 512, message 256, plan 512,
+   execute 768, objection reason 128), then calibrate to the smallest caps with
+   zero cap-hits. Longer caps alone do not fix role compliance or prompt echo.
+3. **Remove model-visible stage markers.** Stop sending `[STAGE: ...]`,
+   `[ROLE: ...]`, `[ROUND: ...]`, `[PREVIOUS_ROUNDS]` markers and machine-style
+   history labels; stage/role/round are out-of-band environment state. Update
+   MockPolicy/tests so they no longer depend on markers in the real prompt.
+   Also avoid re-injecting model-emitted `[round ...]` labels next round.
+4. **Fix confirmation.** Restore all protocol-visible context (both initial
+   thoughts, both messages, plan, relevant history) in confirmation; keep the
+   prompt concise. When the decision is OBJECTION, generate a specific
+   non-empty reason in a separate call and include it in round 2. Re-check the
+   likelihood-choice decision: all 40 OBJECTION with a uniform log-prob gap
+   suggests a systematic bias (tokenization / prompt wording), not case-by-case
+   judgment; validate/calibrate it.
+5. **Protect the iteration loop.** Ensure round 2 sees the objection reason;
+   keep only relevant history in a natural-language, non-machine format; check
+   that round-2 outputs are new content rather than prompt echoes.
+6. **Define and apply a T5 content rubric.** All 10 episodes: flow completes;
+   stage outputs complete (no cap truncation); thinking is an initial method,
+   message is a meaningful exchange, plan has Method / Key conditions / Steps
+   and is self-contained, confirmation has a decision and (when objecting) a
+   specific reason, round 2 incorporates the reason, execution ends with an
+   answer; no model-emitted stage/round labels. No accuracy/consensus gate.
+7. **Rerun and report.** After unit tests and a small diagnostic check, run 10
+   problems with a fresh label (e.g. `smoke_2026-12-19`), preserve old results,
+   fill the summary + DEVLOG + TASKS. T5 stays Blocked until the revised rubric
+   is met.
+
+- Do not start T6 or RL. Do not rerun T5 on the old config before the repair
+  commit is ready.
 
 ## 0a. Previous update (2026-12-18 16:30) — rerun #2: plain-text switch
 
@@ -149,7 +171,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #3 plain-mode stage-valid 1/10; non-confirm valid; confirm fails; likelihood-choice fix applied; rerun pending** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked (reverted 2026-12-19): rerun #4 stage-valid 10/10 but content incomplete/truncated, no objection reasons, stage-label leakage, missing confirmation context, round-2 echo; repair plan in §0** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -176,11 +198,13 @@ Blackwell node is currently down.
   (blocked, parse 0/10), `results/summary/t5_smoke_2026-12-18.json`
   (rerun #2, parse 0/10, tags not closed), and
   `results/summary/t5_smoke_2026-12-18b.json` (rerun #3, plain mode,
-  stage-valid 1/10, confirm fails); raw logs are in `results/raw/` on the
+  stage-valid 1/10, confirm fails), and
+  `results/summary/t5_smoke_2026-12-18c.json` (rerun #4, likelihood choice,
+  stage-valid 10/10, consensus 0/10); raw logs are in `results/raw/` on the
   cluster.
-- **Not yet verified:** stage-valid rate and consensus after likelihood-based
-  confirmation, boxed coverage, C2/C3 fork, Math-Verify evaluation, 7B
-  baseline, SFT/RL.
+- **Not yet verified:** complete, meaningful C4 flow after the T5 repair
+  (truncation-free content, objection reasons, clean prompts), C2/C3 fork,
+  Math-Verify evaluation, 7B baseline, SFT/RL.
 - `src/hf_policy.py` (`HFCausalLMPolicy`) uses the chat template; the
   2026-12-18 rerun confirmed `chat_template=true`, but XML tags still failed.
   The new plain mode avoids tags.
@@ -188,10 +212,14 @@ Blackwell node is currently down.
   tokenizer-based counter (snippet below); after 2026-12-18 the policy also
   reports exact input/output token counts to `Usage`.
 
-## 4. Your first task: T5 — 10-problem smoke test
+## 4. T5 — 10-problem smoke test (background; current status in §0)
 
-**Objective:** prove the real 1.5B model can follow the C4 protocol and the
-parser can extract all stages. This is a plumbing test, not a research result.
+**2026-12-19 status:** T5 is **Blocked**; see §0 for the revised goal, repair
+plan, and acceptance. The old stage-valid-only acceptance is superseded.
+
+**Objective:** execute the C4 flow end to end with meaningful, complete content
+at every stage. Correctness, consensus and cooperation gain are not T5 gates.
+This is a plumbing/protocol-behavior test, not a research result.
 
 **Hardware:** one **2080 Ti 11GB** (50 available). Do not take a V100 for this.
 Titan V 12GB is a backup. Do not use M40 or TITAN Xp.

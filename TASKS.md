@@ -1,8 +1,8 @@
 # Task Board
 
-**Board last updated:** 2026-12-18
+**Board last updated:** 2026-12-19
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 stage-valid acceptance met (consensus 0/10); T6 waits for consensus/SFT decision; do not start RL.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **reverted to Blocked** after human review of rerun #4 (stage-valid 10/10 is not enough); follow the T5 repair plan in HANDOFF §0; T6/RL wait.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,9 +17,9 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked** after human review: truncation, missing objection reasons, model-emitted stage labels, missing confirmation context, round-2 prompt echo; stage-valid only checked non-empty | Follow T5 repair plan in HANDOFF §0 (instrument/raise caps; remove model-visible stage markers; restore confirmation context + objection reason; validate choice scoring; fix round-2 echo; content rubric); rerun; T6 and RL wait |
 
-**T5 rerun acceptance:** 10 problems; C4 end-to-end in plain mode; stage-valid rate ≥90% (thinking/message/plan non-empty; confirm decision valid via likelihood choice); report consensus and `\boxed{}` coverage separately (boxed is a diagnostic, not a T5 gate); record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
+**T5 acceptance (revised 2026-12-19):** 10 problems; every episode completes C4 (thinking → exchange → plan → simultaneous confirmation → round 2 when needed → execute); every stage output is complete (not cut by max_new_tokens), meaningful for its role, and contains no model-emitted stage/round labels; an objection includes a specific non-empty reason that is fed into round 2; correctness, consensus rate and cooperation gain are **not** T5 gates. Record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 
 ## TODO
 
@@ -47,7 +47,6 @@
 
 | ID | Card | Owner | Completed | Result |
 |---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/18 | Stage-valid 10/10 with plain mode + likelihood-choice confirmation; consensus 0/10 (all 40 choices OBJECTION); `\boxed{}` 7/10; no OOM. T5 acceptance met; consensus needs SFT/stronger prompts before T6. |
 | T3 | Data prep/dedup (MATH-500, DeepScaleR subset) | P3/agent | 12/17 | 500 MATH-500 test rows frozen; DeepScaleR 40,315 raw (40,309 valid, 6 missing answer); removed 3 exact + 5 near test matches, 1,237 exact internal; seed-0 5,000 candidate → 4,973 after 22 internal near duplicates. JSONL validated; stats in `results/summary/t3_data_stats.json`. |
 | T2 | School cluster GPU access + download test | P2 | 12/17 | Slurm login and one 2080 Ti CUDA check passed (`ai_gpu24`); `si252` env created beside `cs172`; Qwen2.5-Math-1.5B-Instruct rev `aafeb0f` (SHA verified) and MATH-500 `test.jsonl` (500 lines) downloaded. Budget rule: school cluster default; paid cloud only if GRPO/RL OOMs. `sist_gpu60` CUDA caveat recorded in DEVLOG. |
 | T4 | Protocol prompts + parser + MockPolicy + CPU tests | P1 | 12/16 | Skeleton created; `python tests/test_parser.py` and `python tests/test_environment.py` pass; `scripts/run_mock_episode.py` runs end to end. Real-model format validation is deferred to T5/T6. |

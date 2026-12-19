@@ -560,7 +560,7 @@ R=\frac{\mathbf 1[y_A=y^\star]+\mathbf 1[y_B=y^\star]}{2}
 | ID | 卡片 | Owner | 截止 | 验收 |
 |---|---|---|---|---|
 | T4 | 协议 prompt + parser + MockPolicy + CPU 单测 | P1 | 12/19 | 测试通过；20 题能解析 |
-| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/18 | plain 模式 10 题 C4 跑通；stage-valid 率 ≥90%（thinking/message/plan 非空；confirm 用 likelihood choice 得到有效 decision；answer 非空）；单独报告 consensus 与 `\boxed{}` coverage；记录 tokens/s、峰值 VRAM、耗时、命令、错误；结果文件 + DEVLOG + TASKS |
+| T5 | 云端 smoke test（1.5B，10 题） | P2 | 12/19 | **Blocked（2026-12-19 人工复核后回退）**；修订目标：10 题完整执行 C4（thinking→exchange→plan→simultaneous confirm→必要时 round 2→execute），每阶段内容完整有意义、不被 max_new_tokens 截断、无模型自发的阶段/轮次标签；objection 有具体非空理由并进入 round 2；不要求正确率、consensus 或合作增益；结果文件 + DEVLOG + TASKS |
 | T6 | Pilot 50–100 题（C2/C3/C4） | P1/P2 | 12/21 | 解析率 ≥90% 或修复计划 |
 | T7 | Gate 1 复盘 + 冻结 prompt v1 | 全体 | 12/22 | 决议记录 |
 | T8 | 三路分叉 + 验证 | P1 | 12/23 | 同一讨论记录测试通过 |

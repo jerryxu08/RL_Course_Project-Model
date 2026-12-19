@@ -1,5 +1,13 @@
 # DEVLOG
 
+## 2026-12-19 — T5 reverted to Blocked after human review; repair plan
+
+- Rerun #4 (`32b6c0d`, job `1130592`) reached stage-valid 10/10 (non-empty / choice-valid), consensus 0/10; all 40 confirmation choices were OBJECTION (mean log-prob ACCEPT -15.87 vs OBJECTION -9.61); `\boxed{}` 7/10; no OOM. T5 had been moved to Done on the stage-valid criterion.
+- Human review: stage-valid only checks non-empty. Thinking/message/plan are truncated; messages sometimes contain misread/fabricated errors; outputs include stage/round labels such as `[round 1]`; the confirmation choice prompt lacks peer thinking, messages and history and generates no objection reason; round 2 is often prompt echo/history contamination. The all-OBJECTION choice result also looks systematically biased and needs validation.
+- T5 **reverted to Blocked**. Revised T5 goal: every episode must execute the complete C4 flow (thinking → exchange → plan → simultaneous confirmation → round 2 when needed → execution) with meaningful, complete content at every stage; correctness, consensus and cooperation gain are **not** T5 gates.
+- Repair plan recorded in `HANDOFF.md` §0: instrument finish_reason/token caps; raise/calibrate caps; remove model-visible stage markers and machine history labels; restore confirmation context and generate a specific objection reason; validate choice scoring; fix round-2 echo; define content rubric; rerun with fresh labels. T6/RL wait.
+- No code fixes in this step; this entry records the status/plan change.
+
 ## 2026-12-18 — T5 rerun #4: stage-valid 10/10; consensus 0/10 (all OBJECTION)
 
 - Slurm job `1130592` (`ai_gpu24`, 2080 Ti 11GB, FP16, commit `25a881a`, `output_format=plain`, `confirmation_method=choice_scoring`, `chat_template=true`) completed 2026-12-18 17:20:50, 11:00 elapsed, no crash/OOM; model load 19.6s.
