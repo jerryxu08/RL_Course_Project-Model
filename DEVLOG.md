@@ -1,5 +1,15 @@
 # DEVLOG
 
+## 2026-12-19 — T5 cap-calibration run (2026-12-19b): cap hits 66→22, not zero
+
+- Slurm job `1136122` (`sist_gpu53`, 2080 Ti 11GB, FP16, commit `9409e0a`, step-2 caps thinking 512 / message 256 / plan 512 / execute 768) completed 2026-12-19 18:29:31, 15:08 elapsed, no crash/OOM.
+- 10/10 attempted; `parsed_ok 10/10`; consensus 0/10; all 2 rounds. Cap hits fell from 66/100 to **22/100**, but 8/10 episodes still hit at least one cap.
+- Cap hits by stage: thinking 1/20, message 15/40, plan 6/20, execute 0/20. Finish reasons (length/stop): thinking 1/19, message 15/25, plan 6/14, execute 0/20. Max observed output tokens: thinking 512 (cap), message 256 (cap), plan 512 (cap), execute 699 (< 768).
+- Choice diagnostics unchanged: 40/40 OBJECTION; mean ACCEPT -15.19 vs OBJECTION -9.38; tokenization still 1 token vs 3 tokens (step 4).
+- Metrics: nvidia-smi peak 8928 MiB (8.72 GiB); wall 871.8s; tokens/s 28.73; total tokens 147,142 (input 122,095 + output 25,047); C_comm 14,487. `\boxed{}` 10/10.
+- Artifacts: `results/raw/smoke_2026-12-19b.json`, `results/summary/t5_smoke_2026-12-19b.json`, `results/summary/smoke_2026-12-19b.json`, `results/summary/t5_smoke_2026-12-19b.md`.
+- T5 remains Blocked. Step-2 diagnostic data recorded. Next: raise temporary caps again for zero hits (draft thinking 768, message 512, plan 768, execute 768), then calibrate downward; steps 3–5 still pending. T6/RL wait.
+
 ## 2026-12-19 — T5 repair step 2: temporary diagnostic caps raised
 
 - Step-1 diagnostic (`smoke_2026-12-19a`, job `1135989`) confirmed truncation: 66/100 generated stage calls hit caps (thinking 12/20, message 30/40, plan 18/20, execute 6/20); all cap hits had `finish_reason=length`. Choice diagnostics: 40/40 OBJECTION, `ACCEPT` = 1 token vs `OBJECTION` = 3 tokens; per-token mean comparator is likely biased (step 4).
