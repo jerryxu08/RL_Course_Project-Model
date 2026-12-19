@@ -52,10 +52,13 @@ current state and next task, read `HANDOFF.md` immediately after this file.
 
 ## Current remote task
 
-**T5 is Blocked (reverted 2026-12-19).** Step 1 diagnostic confirmed truncation
-(66/100 generated calls hit caps) and choice tokenization bias (`ACCEPT` 1
-token vs `OBJECTION` 3 tokens). Step 2 temporary diagnostic caps are
-implemented: thinking 512, message 256, plan 512, execute 768. Next: pull and
-run the diagnostic T5 rerun `smoke_2026-12-19b` with these caps; inspect cap
-hits, then calibrate and continue the repair plan in `HANDOFF.md` §0. Do not
-start T6 or RL. Correctness, consensus and cooperation gain are not T5 gates.
+**T5 is Blocked; stop raising caps (2026-12-19 late).** 19b (9409e0a caps
+512/256/512/768) had 22/100 cap hits and 8.72 GiB peak; 19c with uncommitted
+higher caps had 11/100 and 10.49 GiB peak (all stages still hit). Most
+remaining hits are round-2 prompt echo, and all 40 confirmation choices are
+biased OBJECTION. Do not adopt 19c caps. Next: repair steps 3-5 — clean
+model-visible stage/history markers, restore confirmation context and
+objection reason, fix the choice comparator with equal-token candidates — then
+reassess caps. If role compliance remains weak, move SFT cold start earlier.
+Do not start T6 or RL. Correctness, consensus and cooperation gain are not T5
+gates.

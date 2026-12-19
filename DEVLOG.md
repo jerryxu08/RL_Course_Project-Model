@@ -1,5 +1,13 @@
 # DEVLOG
 
+## 2026-12-19 late — Step 2 cap escalation stopped; round-2 echo / comparator first
+
+- 19b (job 1136122; caps 512/256/512/768 = commit 9409e0a): cap hits 66→22/100; peak nvidia-smi 8.72 GiB; 8/10 episodes still hit.
+- 19c (job 1136211; uncommitted higher caps 768/512/768/768): cap hits 22→11/100; peak 10.49 GiB of 11.26 GB; all four stages still hit at least once. Further cap increase risks OOM without fixing content.
+- Round breakdown: 19b round-2 message/plan accounts for 17/22 cap hits; 19c round-2 for 8/11 (round-1: thinking 1, message 1, plan 0, execute 1). The round-2 outputs are largely prompt echo/label loops. All 10 episodes are forced into round 2 because 40/40 confirmation choices are biased OBJECTION (ACCEPT 1 token vs OBJECTION 3 tokens; per-token mean comparator).
+- Decision: **stop raising caps**. Keep repo caps at 19b (9409e0a) and do not adopt 19c's higher values. Next: repair steps 3-5 (clean prompt/history/stage markers, restore confirmation context + objection reason, equal-token choice comparator) before reassessing caps; if role compliance remains weak, move SFT cold start (T14) earlier.
+- T5 remains Blocked; T6/RL wait. This entry records the decision; no code changes in this step.
+
 ## 2026-12-19 — T5 cap-calibration run (2026-12-19c): cap hits 22→11, VRAM 10.49 GiB
 
 - Raised the temporary diagnostic caps (uncommitted working tree on top of `9409e0a`) to thinking 768, message 512, plan 768, execute 768; confirm 30. No prompt/parser/comparator changes.

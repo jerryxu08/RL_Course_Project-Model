@@ -46,10 +46,13 @@ separate model calls; the model writes only the stage content.
 | Execution | plain solution with `\boxed{...}` | 768 tokens | Uses only problem + final plan |
 
 The 2026-12-19a diagnostic showed 66/100 generated stage calls hit the old caps
-(thinking 12/20, message 30/40, plan 18/20, execute 6/20). The limits above are
-temporary step-2 diagnostic caps; calibrate after the next rerun. The same
-diagnostic found `ACCEPT` = 1 token vs `OBJECTION` = 3 tokens, so the per-token
-mean comparator is not yet validated (step 4).
+(thinking 12/20, message 30/40, plan 18/20, execute 6/20). Raising caps reduced
+this to 22/100 (19b) then 11/100 (19c) while peak VRAM rose from 8.72 to
+10.49 GiB, and every stage still hit once. Cap escalation is therefore
+stopped; these limits are the safe 19b working caps, not a zero-hit target.
+The remaining cap hits are mostly round-2 prompt echo. The comparator is still
+based on per-token mean log-prob with `ACCEPT` = 1 token vs `OBJECTION` = 3
+tokens; it must be replaced/validated with equal-token candidates (step 4).
 
 Since T5 rerun #3, `HFCausalLMPolicy.choose()` compares the mean log-probability
 of the `ACCEPT` and `OBJECTION` continuations after a short

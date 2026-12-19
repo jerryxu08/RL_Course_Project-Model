@@ -1,6 +1,6 @@
 # HANDOFF — remote cluster agent
 
-**As of:** 2026-12-19 18:25 (Asia/Shanghai)  
+**As of:** 2026-12-19 23:45 (Asia/Shanghai)  
 **From:** local agent / team  
 **To:** the agent working on the school cluster  
 **Source of truth:** this repository. The local chat history is not required and
@@ -8,13 +8,15 @@ is not available to you; the state you need is distilled here and in
 `AGENTS.md`, `TASKS.md`, `DEVLOG.md`, `CLUSTER.md`, `docs/protocol.md`, and
 `Project_Plan.md`.
 
-> **If you read only one thing:** T5 remains **Blocked**. Diagnostic run
-> 2026-12-19a confirmed truncation (66/100 generated calls hit caps) and choice
-> tokenization bias (`ACCEPT` 1 token vs `OBJECTION` 3 tokens; 40/40
-> OBJECTION). Step 2 temporary diagnostic caps are committed (thinking 512,
-> message 256, plan 512, execute 768). **Next action: pull and rerun T5 with
-> these caps as `smoke_2026-12-19b`**; inspect cap hits. Do not start T6 or RL;
-> the choice comparator is not yet validated (step 4).
+> **If you read only one thing:** T5 remains **Blocked**. Raising caps twice
+> reduced cap hits 66 -> 22 -> 11/100 but pushed peak VRAM to 10.49 GiB and
+> still left every stage hitting its cap. **Stop cap escalation.** Keep the
+> repo's safe 19b caps (512/256/512/768) and do repair steps 3-5 first:
+> prompt/history cleanup, confirmation context + objection reason, and an
+> equal-token comparator. 73-77% of the remaining cap hits are forced round-2
+> prompt echo; all 40 confirmation choices are biased OBJECTION. If role
+> compliance remains weak after that, move SFT cold start earlier. Do not
+> start T6 or RL.
 
 ## 0. CURRENT (2026-12-19) — T5 reverted to Blocked; repair plan
 
@@ -117,27 +119,27 @@ is not available to you; the state you need is distilled here and in
   `mean_accept` / `mean_objection`). The old 2026-12-18c JSON has only the old
   choice scores: 40 calls, all OBJECTION, mean ACCEPT -15.868 / OBJECTION
   -9.608, gap -6.260; tokenization was not recorded then.
-### Step 2 status (implemented 2026-12-19; temporary diagnostic caps)
+### Step 2 cap calibration — STOPPED 2026-12-19 late (not completed)
 
-- Updated `configs/protocol.yaml` and `src/config.py`: thinking 512, message
-  256, plan 512, execute 768; confirm stays 30 (the plain choice path does not
-  generate confirmation text). No prompt/parser/comparator changes.
-- Next: diagnostic T5 rerun with these caps, label `smoke_2026-12-19b`:
-
-  ```bash
-  python scripts/run_smoke.py --model-path models/Qwen2.5-Math-1.5B-Instruct \
-    --dtype float16 --num-problems 10 --max-level 2 \
-    --output results/raw/smoke_2026-12-19b.json \
-    --summary results/summary/t5_smoke_2026-12-19b.json \
-    --run-label smoke_2026-12-19b
-  ```
-
-  Inspect `cap_hits_total` / `cap_hits_by_stage` and
-  `finish_reason_by_stage`. If high caps still hit, raise again; if zero cap
-  hits, calibrate downward before proceeding to repair step 3 (prompt cleanup).
-- Step 2 does not fix choice scoring: diagnostic 2026-12-19a confirmed unequal
-  tokenization (`ACCEPT` 1 token vs `OBJECTION` 3 tokens, all 40 OBJECTION).
-  Choice comparator validation/fix belongs to step 4 and is still pending.
+- 19b (job `1136122`; caps 512/256/512/768 = commit `9409e0a`): cap hits
+  66 -> 22/100; peak nvidia-smi 8.72 GiB; 8/10 episodes still had a cap hit.
+- 19c (job `1136211`; uncommitted higher caps 768/512/768/768): cap hits
+  22 -> 11/100; peak nvidia-smi **10.49 GiB** of 11.26 GB; all four generated
+  stages still hit at least once; only ~0.5 GiB headroom.
+- **Breakdown matters:** at 19b, 17/22 cap hits are round-2 message/plan and at
+  19c, 8/11 are round-2 message/plan (19c round-1 thinking 1, message 1,
+  plan 0, execute 1). Those round-2 outputs are largely prompt echo / label
+  repetition. All 10 episodes are forced into round 2 because 40/40
+  confirmation choices are biased OBJECTION (ACCEPT 1 token vs OBJECTION 3).
+- **Decision:** stop raising caps. The repo keeps the 19b values (512/256/
+  512/768); 19c's higher caps were an uncommitted override and must not be
+  adopted. Further cap increases risk OOM without fixing semantics.
+- Revised order: do repair steps 3-5 first (clean prompt/history/stage
+  markers; restore confirmation context and generate a specific objection
+  reason; fix the choice comparator using equal-token candidates), then
+  re-evaluate cap hits under the safe 19b limits. If role compliance remains
+  weak after those prompt changes, move SFT cold start (T14) earlier; do not
+  keep tuning caps.
 - `communication_budget` 400 and `total_token_budget` 3000 are unchanged; T5
   does not gate cost, and budgets will be calibrated after the pilot.
 - T5 remains Blocked; do not start T6 or RL until the revised content rubric
@@ -239,7 +241,7 @@ The current skeleton implements C4 with a MockPolicy and CPU tests. See
 | T4 (prompt/parser/MockPolicy/CPU tests) | **Done** (2026-12-16) |
 | T2 (cluster/cloud setup + download test) | **Done** (2026-12-17) |
 | T3 (data prep/dedup) | **Done** (2026-12-17) |
-| **T5 (10-problem smoke on 2080 Ti)** | **Blocked (reverted 2026-12-19): rerun #4 stage-valid 10/10 but content incomplete/truncated, no objection reasons, stage-label leakage, missing confirmation context, round-2 echo; step 1 diagnostic confirmed 66/100 cap hits and choice-tokenization bias; step 2 temporary caps implemented; diagnostic rerun `smoke_2026-12-19b` pending** |
+| **T5 (10-problem smoke on 2080 Ti)** | **Blocked: rerun #4 content incomplete; step 1 66/100 cap hits; step 2 cap calibration stopped at 11/100 hits and 10.49 GiB VRAM; remaining hits are mostly round-2 prompt echo; next = prompt/comparator repair (steps 3-5), SFT fallback; no more cap increases** |
 | T6 (50–100 problem pilot) | Blocked on T5 |
 | T7 (Gate 1) | After T6 |
 | T8 (C2/C3 fork) | TODO |
@@ -271,8 +273,12 @@ Blackwell node is currently down.
   `results/summary/t5_smoke_2026-12-18c.json` (rerun #4, likelihood choice,
   stage-valid 10/10, consensus 0/10), and
   `results/summary/t5_smoke_2026-12-19a.json` (diagnostic, 66/100 cap hits,
-  choice tokenization 1 vs 3 tokens); raw logs are in `results/raw/` on the
-  cluster.
+  choice tokenization 1 vs 3 tokens),
+  `results/summary/t5_smoke_2026-12-19b.json` (step-2 caps 512/256/512/768,
+  22/100 cap hits, peak 8.72 GiB), and
+  `results/summary/t5_smoke_2026-12-19c.json` (uncommitted higher caps,
+  11/100 cap hits, peak 10.49 GiB, all stages still hit); raw logs are in
+  `results/raw/` on the cluster.
 - **Not yet verified:** complete, meaningful C4 flow after the T5 repair
   (truncation-free content, objection reasons, clean prompts), calibrated caps,
   validated choice comparator, C2/C3 fork, Math-Verify evaluation, 7B baseline,
