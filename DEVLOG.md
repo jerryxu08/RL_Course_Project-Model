@@ -1,5 +1,16 @@
 # DEVLOG
 
+## 2026-12-19 — T5 cap-calibration run (2026-12-19c): cap hits 22→11, VRAM 10.49 GiB
+
+- Raised the temporary diagnostic caps (uncommitted working tree on top of `9409e0a`) to thinking 768, message 512, plan 768, execute 768; confirm 30. No prompt/parser/comparator changes.
+- Slurm job `1136211` (`ai_gpu21`, 2080 Ti 11GB, FP16) completed 2026-12-19 18:58:37, 20:04 elapsed, no crash/OOM.
+- `parsed_ok 10/10`, consensus 0/10, all 2 rounds. Cap hits fell **22/100 → 11/100**, but 7/10 episodes still hit at least one cap: thinking 1/20, message 7/40, plan 2/20, execute 1/20. Finish reasons (length/stop): thinking 1/19, message 7/33, plan 2/18, execute 1/19. Every generated stage reached its cap at least once.
+- Peak VRAM is now **10.49 GiB of 11.26 GB** (`nvidia-smi` 10746 MiB; torch allocated 5.46 GiB, reserved 10.30 GiB), leaving about 518 MiB. Further cap increases risk OOM.
+- Choice diagnostics unchanged: 40/40 OBJECTION; mean ACCEPT -15.38 vs OBJECTION -9.17; tokenization still ACCEPT 1 token vs OBJECTION 3 tokens. `\boxed{}` 10/10.
+- Metrics: wall 1161.3s; tokens/s 24.19; total tokens 154,297 (input 126,203 + output 28,094); C_comm 16,382.
+- Artifacts: `results/raw/smoke_2026-12-19c.json`, `results/summary/t5_smoke_2026-12-19c.json`, `results/summary/smoke_2026-12-19c.json`, `results/summary/t5_smoke_2026-12-19c.md`.
+- T5 remains Blocked. Step-2 cap calibration is not zero. Do not keep raising blindly given the VRAM headroom; next should be prompt/role cleanup (step 3), confirmation/comparator (step 4), round-2 echo (step 5), then reassess caps. T6/RL wait.
+
 ## 2026-12-19 — T5 cap-calibration run (2026-12-19b): cap hits 66→22, not zero
 
 - Slurm job `1136122` (`sist_gpu53`, 2080 Ti 11GB, FP16, commit `9409e0a`, step-2 caps thinking 512 / message 256 / plan 512 / execute 768) completed 2026-12-19 18:29:31, 15:08 elapsed, no crash/OOM.

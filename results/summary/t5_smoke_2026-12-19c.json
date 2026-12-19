@@ -1,0 +1,192 @@
+{
+  "meta": {
+    "chat_template": true,
+    "confirmation_method": "choice_scoring",
+    "data": {
+      "path": "data/processed/math500_test.jsonl",
+      "selected_ids": [
+        "math500:test/algebra/1004.json",
+        "math500:test/algebra/109.json",
+        "math500:test/algebra/114.json",
+        "math500:test/algebra/1214.json",
+        "math500:test/algebra/1255.json",
+        "math500:test/algebra/1265.json",
+        "math500:test/algebra/1303.json",
+        "math500:test/algebra/1349.json",
+        "math500:test/algebra/1425.json",
+        "math500:test/algebra/1787.json"
+      ],
+      "selection_rule": "first 10 rows with level <= 2, sorted by id",
+      "sha256": "6552cecd13f3e0d158212f419f98cb2e065ecb59077a67cd173755e805673c06"
+    },
+    "finished_at": "2026-12-19T18:58:33+08:00",
+    "force_tag_prefix": true,
+    "gpu": {
+      "capability": [
+        7,
+        5
+      ],
+      "device_index": 0,
+      "name": "NVIDIA GeForce RTX 2080 Ti",
+      "nvidia_smi": {
+        "error": null,
+        "lines": [
+          "0, NVIDIA GeForce RTX 2080 Ti, 11264 MiB, 615.71.09"
+        ]
+      },
+      "total_memory_bytes": 11361648640
+    },
+    "host": "ai-gpu21.sist-ai.internal",
+    "load_error": null,
+    "load_time_s": 19.376,
+    "model": {
+      "dtype": "float16",
+      "id": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+      "path": "models/Qwen2.5-Math-1.5B-Instruct",
+      "revision": "aafeb0fc6f22cbf0eaeed126eff8be45b0360a35"
+    },
+    "nvidia_smi_peak_mb": 10746,
+    "nvidia_smi_samples": 2258,
+    "output_format": "plain",
+    "pid": 3731122,
+    "policy_class": "HFCausalLMPolicy",
+    "protocol_config": {
+      "decoding": {
+        "seed": 0,
+        "temperature": 0.7,
+        "top_p": 0.95
+      },
+      "protocol": {
+        "communication_budget": 400,
+        "force_tag_prefix": true,
+        "lambda_comm": 0.1,
+        "max_rounds": 2,
+        "max_tokens": {
+          "confirm": 30,
+          "execute": 768,
+          "message": 512,
+          "plan": 768,
+          "thinking": 768
+        },
+        "output_format": "plain",
+        "parse_retries": 1,
+        "roles": [
+          "A",
+          "B"
+        ],
+        "total_token_budget": 3000,
+        "writer_rotation": "problem_round"
+      }
+    },
+    "run_label": "smoke_2026-12-19c",
+    "runtime": {
+      "accelerate": "0.34.2",
+      "huggingface_hub": "0.36.2",
+      "python": "3.12.16 | packaged by Anaconda, Inc. | (main, Oct 26 2026, 20:21:38) [GCC 14.3.0]",
+      "torch": "2.5.1+cu121",
+      "torch_cuda": "12.1",
+      "transformers": "4.44.2"
+    },
+    "started_at": "2026-12-19T18:38:52+08:00",
+    "status": "complete",
+    "system_prompt": "You are a careful math assistant. Follow the user's requested output format exactly. Reply with only the requested content; do not repeat the prompt, do not use markdown fences unless explicitly asked, and do not write anything outside the requested format.",
+    "torch_peak_allocated_bytes": 5863555584,
+    "torch_peak_reserved_bytes": 11060379648
+  },
+  "summary": {
+    "cap_hits_by_stage": {
+      "EXECUTE": 1,
+      "INITIAL_THINKING": 1,
+      "MESSAGE": 7,
+      "PLAN": 2
+    },
+    "cap_hits_total": 11,
+    "choice_diagnostics": {
+      "decision_counts": {
+        "OBJECTION": 40
+      },
+      "mean_accept": -15.377427363395691,
+      "mean_gap_accept_minus_objection": -6.209819316864014,
+      "mean_objection": -9.167608046531678,
+      "n_calls": 40,
+      "n_scored": 40,
+      "token_count_pairs_observed": [
+        [
+          1,
+          3
+        ]
+      ],
+      "tokenizations_observed": [
+        [
+          [
+            "ACCEPT"
+          ],
+          [
+            "OBJ",
+            "E",
+            "CTION"
+          ]
+        ]
+      ]
+    },
+    "consensus_rate": 0.0,
+    "episodes_with_cap_hits": 7,
+    "episodes_with_failed_attempts": 0,
+    "failed_attempts_by_tag": {},
+    "finish_reason_by_stage": {
+      "EXECUTE": {
+        "length": 1,
+        "stop": 19
+      },
+      "INITIAL_THINKING": {
+        "length": 1,
+        "stop": 19
+      },
+      "MESSAGE": {
+        "length": 7,
+        "stop": 33
+      },
+      "PLAN": {
+        "length": 2,
+        "stop": 18
+      }
+    },
+    "generated_attempts_by_stage": {
+      "EXECUTE": 20,
+      "INITIAL_THINKING": 20,
+      "MESSAGE": 40,
+      "PLAN": 20
+    },
+    "max_output_tokens_by_stage": {
+      "EXECUTE": 768,
+      "INITIAL_THINKING": 768,
+      "MESSAGE": 512,
+      "PLAN": 768
+    },
+    "max_tokens_by_stage": {
+      "EXECUTE": 768,
+      "INITIAL_THINKING": 768,
+      "MESSAGE": 512,
+      "PLAN": 768
+    },
+    "max_torch_peak_allocated_bytes": 5863555584,
+    "max_torch_peak_reserved_bytes": 11060379648,
+    "mean_per_problem_tokens_per_s": 24.236729472180503,
+    "mean_wall_time_s": 116.12780000000001,
+    "n_consensus": 0,
+    "n_errors": 0,
+    "n_parsed_ok": 10,
+    "n_problems_attempted": 10,
+    "n_problems_planned": 10,
+    "nvidia_smi_peak_mb": 10746,
+    "nvidia_smi_samples": 2258,
+    "parse_rate": 1.0,
+    "round_histogram": {
+      "2": 10
+    },
+    "tokens_per_s": 24.19231226286901,
+    "total_input_tokens": 126203,
+    "total_output_tokens": 28094,
+    "total_wall_time_s": 1161.278
+  }
+}

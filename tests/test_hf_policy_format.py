@@ -83,7 +83,7 @@ def test_runner_logs_finish_reason_and_cap_hit():
     assert first["method"] == "generate"
     assert first["finish_reason"] == "length"
     assert first["hit_max_tokens"] is True
-    assert first["max_tokens"] == 512
+    assert first["max_tokens"] == 768
     assert first["input_tokens"] == 11
     assert first["output_tokens"] == 3
 

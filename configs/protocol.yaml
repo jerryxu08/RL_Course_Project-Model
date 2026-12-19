@@ -6,12 +6,13 @@ protocol:
   roles: [A, B]
   max_rounds: 2
   # T5 repair step 2 (2026-12-19): temporary diagnostic caps to eliminate
-  # truncation. Calibrate after the next diagnostic rerun; confirm is not used
-  # by the plain-mode likelihood-choice path.
+  # truncation. Run 2026-12-19b still had 22/100 cap hits (thinking 1,
+  # message 15, plan 6; execute 0), so raise again for the next calibration
+  # run. Confirm is not used by the plain-mode likelihood-choice path.
   max_tokens:
-    thinking: 512
-    message: 256
-    plan: 512
+    thinking: 768
+    message: 512
+    plan: 768
     confirm: 30
     execute: 768
   # C_comm = generated tokens of messages + plans + confirmations.

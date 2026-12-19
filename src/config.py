@@ -19,9 +19,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "roles": ["A", "B"],
         "max_rounds": 2,
         "max_tokens": {
-            "thinking": 512,
-            "message": 256,
-            "plan": 512,
+            "thinking": 768,
+            "message": 512,
+            "plan": 768,
             "confirm": 30,
             "execute": 768,
         },
