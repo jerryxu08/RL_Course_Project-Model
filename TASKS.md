@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-19
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked**; cap escalation stopped; semantic repair steps 4/3/5 implemented (Y/N equal-token confirmation + objection reason; marker removal; clean round-2 history); caps restored to safe 19b values + reason 128; next: rerun T5 `smoke_2026-12-19d`; T6/RL wait.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked**; semantic run `1137902`: consensus 10/10, choice bias fixed; message cap hits 12/22, objection reasons/round-2 echoes still fail; next: fix message/reason/round-2 quality (SFT fallback if weak); T6/RL wait.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked**; step 1 diagnostic 66/100 cap hits; step 2 calibration stopped (22/100 then 11/100, peak VRAM 10.49 GiB); remaining hits mostly round-2 echo; **semantic repair steps 4/3/5 implemented** (equal-token Y/N confirmation in full context, separate objection reason, marker removal, clean history) | Do not raise caps; run `smoke_2026-12-19d` with safe 19b caps + confirm_reason 128; verify choice tokenization, reasons, round-2 prompts, cap hits; if role compliance remains weak → SFT cold start; T6/RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked**; step 1 diagnostic 66/100 cap hits; step 2 calibration stopped; **semantic run `1137902`**: 10/10 stage-valid, **consensus 10/10**, choice 20 ACCEPT/2 OBJECTION (Y/N equal tokens, bias fixed); message still cap 12/22, reason/round-2 outputs echo/hallucinate, one reason truncated; peak VRAM 10.32 GiB | Fix message length/truncation, specific objection reasons, round-2 echo; do not raise caps blindly; SFT cold start (T14) if role compliance remains weak; T6/RL wait |
 
 **T5 acceptance (revised 2026-12-19):** 10 problems; every episode completes C4 (thinking → exchange → plan → simultaneous confirmation → round 2 when needed → execute); every stage output is complete (not cut by max_new_tokens), meaningful for its role, and contains no model-emitted stage/round labels; an objection includes a specific non-empty reason that is fed into round 2; correctness, consensus rate and cooperation gain are **not** T5 gates. Record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 

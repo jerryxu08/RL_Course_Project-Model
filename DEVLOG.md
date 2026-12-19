@@ -1,5 +1,17 @@
 # DEVLOG
 
+## 2026-12-20 — T5 semantic-repair run (2026-12-19d): consensus 10/10; message truncation and reason/round-2 quality still fail
+
+- Slurm job `1137902` (`ai_gpu21`, 2080 Ti 11GB, FP16, commit `57b1ab7`, safe caps thinking 512 / message 256 / plan 512 / execute 768 / confirm_reason 128) completed 2026-12-20 00:26:02, 12:50 elapsed, no crash/OOM.
+- 10/10 `parsed_ok`; **consensus 10/10** (9 one-round, 1 two-round). Choice repair worked: 22 calls, 20 ACCEPT / 2 OBJECTION; Y/N are equal 1-token candidates; mean ACCEPT -2.49 vs OBJECTION -4.06. The previous systemic OBJECTION bias is gone.
+- Remaining blockers: message still hit the 256-token cap **12/22 calls across 9/10 episodes**; `CONFIRM_REASON` hit 1/2 calls; all other generated stages have zero cap hits. Total cap hits 13.
+- The only two-round episode (#8) produced objection reasons for both roles, then both accepted. Reasons are prompt/system-text echoes, not specific objections, and one reason is truncated at 128 tokens. Round-2 message outputs likewise echo prompt-like text (`You are Model B ...`, `As an AI language model ...`), so round-2 content quality still fails step 5. Bracket control markers are absent from generated outputs, so step 3 label leakage appears fixed.
+- Peak VRAM 10566 MiB (10.32 GiB of 11.26 GB; ~698 MiB free); torch allocated 6.64 GiB, reserved 10.13 GiB. `\boxed{}` 9/10.
+- Metrics: wall 735.3s; tokens/s 23.72; total tokens 99,323 (input 81,883 + output 17,440); C_comm 7,283.
+- Artifacts: `results/raw/smoke_2026-12-19d.json`, `results/summary/t5_smoke_2026-12-19d.json`, `results/summary/smoke_2026-12-19d.json`, `results/summary/t5_smoke_2026-12-19d.md`.
+- T5 remains Blocked. Next: message length/truncation, specific objection reason generation, and round-2 echo; no blind cap increase given the low VRAM headroom; SFT cold start (T14) may be needed. T6/RL wait.
+- Consistency note: `scripts/run_smoke.py` explicitly loads `configs/protocol.yaml` (safe caps 512/256/512/768) for this run. `src/config.py` `DEFAULT_CONFIG` still has the old 19c values 768/512/768 plus `confirm_reason`; this does not affect the T5 run but should be aligned separately.
+
 ## 2026-12-19 late — T5 semantic repair steps 4/3/5 implemented (not yet GPU-tested)
 
 - Step 4 (confirmation): `confirm_choice_prompt_plain` now includes both initial thoughts, current messages, plan and previous feedback; confirmation choices are equal-token one-letter labels `Y`/`N`; `run_confirm` records `choice_labels`, `chosen_label`, `choice_tokenization_equal`, and collects both decisions before reasons. On OBJECTION, a separate reason is generated (`confirm_reason_prompt_plain`, stage `CONFIRM_REASON`, cap 128) and stored in the confirmation record.
