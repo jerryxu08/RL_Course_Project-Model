@@ -2,7 +2,7 @@
 
 **Board last updated:** 2026-12-19
 **Week 1 primary:** P1  
-**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked** after human review of rerun #4; repair step 1 instrumentation implemented; next: diagnostic rerun `smoke_2026-12-19a` with the same config (see HANDOFF §0), then continue the repair plan; T6/RL wait.
+**Remote agent:** read `AGENTS.md` → `HANDOFF.md`; T5 **Blocked**; diagnostic `1135989` completed (66/100 cap hits; choice-tokenization bias); step 1 data recorded; continue repair plan in HANDOFF §0; T6/RL wait.
 **WIP limit:** 1 Doing card per person.  
 **Done definition:** artifact exists + acceptance met + one-line result.  
 **Daily update:** `Done / Doing / Blocker` in the group chat.
@@ -17,7 +17,7 @@
 
 | ID | Card | Owner | Due | Blocker | Next step |
 |---|---|---|---|---|---|
-| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked** after human review: truncation, missing objection reasons, model-emitted stage labels, missing confirmation context, round-2 prompt echo; stage-valid only checked non-empty | **Step 1 instrumentation implemented**; diagnostic rerun `smoke_2026-12-19a` with same config; then follow T5 repair plan in HANDOFF §0 (re-verify/raise caps; remove model-visible stage markers; restore confirmation context + objection reason; validate choice scoring; fix round-2 echo; content rubric); rerun; T6 and RL wait |
+| T5 | Smoke test (1.5B, 10 problems) | P2/agent | 12/19 | Rerun #4 (`32b6c0d`) stage-valid 10/10 but T5 **reverted to Blocked** after human review: truncation, missing objection reasons, model-emitted stage labels, missing confirmation context, round-2 prompt echo; stage-valid only checked non-empty | **Step 1 diagnostic completed** (job 1135989): 66/100 generated calls hit caps; all 40 choices OBJECTION; tokenization ACCEPT 1 token vs OBJECTION 3; data recorded in DEVLOG/TASKS. Next: repair steps in HANDOFF §0; T6 and RL wait |
 
 **T5 acceptance (revised 2026-12-19):** 10 problems; every episode completes C4 (thinking → exchange → plan → simultaneous confirmation → round 2 when needed → execute); every stage output is complete (not cut by max_new_tokens), meaningful for its role, and contains no model-emitted stage/round labels; an objection includes a specific non-empty reason that is fed into round 2; correctness, consensus rate and cooperation gain are **not** T5 gates. Record tokens/s, peak VRAM, wall time, command, errors; results file + DEVLOG + TASKS update.
 

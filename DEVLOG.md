@@ -1,5 +1,22 @@
 # DEVLOG
 
+## 2026-12-19 — T5 diagnostic rerun completed: truncation + choice tokenization bias confirmed
+
+- Slurm job `1135989` (`sist_gpu67`, 2080 Ti 11GB, FP16, commit `452530b`, instrumentation only, label `smoke_2026-12-19a`) completed 2026-12-19 17:50:21, 9:42 elapsed, no crash/OOM.
+- `parsed_ok 10/10` (non-empty only), consensus 0/10, all 2 rounds. The stage-valid metric is misleading: all 10 episodes hit at least one cap.
+- Cap hits: **66/100 generated stage calls** — thinking 12/20, message 30/40, plan 18/20, execute 6/20. Finish reasons by stage (length/stop): thinking 12/8, message 30/10, plan 18/2, execute 6/14. Caps were unchanged: thinking 200, message 100, plan 150, execute 300.
+- Choice diagnostics: 40/40 confirmation calls chose `OBJECTION`; mean log-probability `ACCEPT` -15.87 vs `OBJECTION` -9.61. Tokenization is unequal: `ACCEPT` = 1 token, `OBJECTION` = 3 tokens (`OBJ`/`E`/`CTION`). Summed log-probability would favour `ACCEPT` (-15.87 vs about -28.82), so the per-token mean comparison is likely biased by the 1-vs-3 tokenization.
+- Raw evidence: first message ends mid-sentence (`... rewrite the eq`); round-2 messages begin with `[ round 1 confirmations]` and copied content; confirmation choices still omit peer thoughts/messages/history and no objection reason is generated.
+- Metrics: peak nvidia-smi 7610 MiB (7.43 GiB); wall 531.2s; tokens/s 27.84; total tokens 98,452; C_comm 6,302.
+- Artifacts: `results/raw/smoke_2026-12-19a.json`, `results/summary/t5_smoke_2026-12-19a.json`, `results/summary/smoke_2026-12-19a.json`, `results/summary/t5_smoke_2026-12-19a.md`.
+- T5 remains Blocked. Step 1 diagnostic data is recorded; no caps/prompts were changed. Next repair steps in HANDOFF §0: calibrate caps, remove model-visible stage markers, restore confirmation context + objection reason, validate the choice comparator, fix round-2 echo, then rerun. T6 and RL wait.
+
+## 2026-12-19 — T5 diagnostic rerun blocked by CUDA failures on GPU nodes
+
+- Diagnostic job `1135962` (1x 2080 Ti, same config, label `smoke_2026-12-19a`) was scheduled on `sist_gpu58` at 17:33:36 and failed after 22s with `RuntimeError: CUDA is not available; this T5 smoke must run on the 2080 Ti allocation`. No `smoke_2026-12-19a` output was written.
+- Probe job `1135982` on `sist_gpu58` (no exclusion) completed immediately and reported `cuda_available False`. `sist_gpu58` is unusable for CUDA, like `sist_gpu60`.
+- Resubmitted the same diagnostic as job `1135989`, excluding both `sist_gpu60` and `sist_gpu58`; it is currently `RUNNING` on `sist_gpu67`. T5 remains Blocked; T6/RL wait.
+
 ## 2026-12-19 — T5 repair step 1: instrumentation only (no behavior change)
 
 - Implemented instrumentation for the T5 repair plan:
